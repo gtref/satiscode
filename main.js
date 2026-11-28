@@ -274,17 +274,19 @@ function startClangd(event, rootPath) {
   const projectRoot = findProjectRoot(rootPath);
   const clangdCommand = getClangdPath();
 
-  clangdProcess = spawn(clangdCommand, ['--background-index', '--header-insertion=never'], {
+  const child = spawn(clangdCommand, ['--background-index', '--header-insertion=never'], {
     cwd: projectRoot,
     stdio: ['pipe', 'pipe', 'pipe']
   });
+  clangdProcess = child;
 
   const processStarted = new Promise((resolve, reject) => {
-    clangdProcess.once('spawn', () => resolve({ projectRoot, command: clangdCommand }));
-    clangdProcess.once('error', reject);
+    child.once('spawn', () => resolve({ projectRoot, command: clangdCommand }));
+    child.once('error', reject);
   });
 
-  clangdProcess.stdout.on('data', (chunk) => {
+  child.stdout.on('data', (chunk) => {
+    if (clangdProcess !== child) return;
     clangdBuffer = Buffer.concat([clangdBuffer, chunk]);
     while (true) {
       const headerEnd = clangdBuffer.indexOf('\r\n\r\n');
@@ -308,11 +310,19 @@ function startClangd(event, rootPath) {
     }
   });
 
-  clangdProcess.stderr.on('data', (chunk) => sendToRenderer(event, 'clangd:stderr', chunk.toString()));
-  clangdProcess.on('error', (error) => sendToRenderer(event, 'clangd:error', error.message));
-  clangdProcess.on('exit', () => {
+  child.stderr.on('data', (chunk) => {
+    if (clangdProcess !== child) return;
+    sendToRenderer(event, 'clangd:stderr', chunk.toString());
+  });
+  child.on('error', (error) => {
+    if (clangdProcess !== child) return;
+    sendToRenderer(event, 'clangd:error', error.message);
+  });
+  child.on('exit', () => {
+    if (clangdProcess !== child) return;
     sendToRenderer(event, 'clangd:exit');
     clangdProcess = null;
+    clangdBuffer = Buffer.alloc(0);
   });
 
   return processStarted;
@@ -324,18 +334,20 @@ function startPyright(event, rootPath) {
   const projectRoot = findPythonProjectRoot(rootPath);
   const pyrightCommand = getPyrightPath();
 
-  pyrightProcess = spawn(process.execPath, [pyrightCommand, '--stdio'], {
+  const child = spawn(process.execPath, [pyrightCommand, '--stdio'], {
     cwd: projectRoot,
     env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
     stdio: ['pipe', 'pipe', 'pipe']
   });
+  pyrightProcess = child;
 
   const processStarted = new Promise((resolve, reject) => {
-    pyrightProcess.once('spawn', () => resolve({ projectRoot, command: pyrightCommand }));
-    pyrightProcess.once('error', reject);
+    child.once('spawn', () => resolve({ projectRoot, command: pyrightCommand }));
+    child.once('error', reject);
   });
 
-  pyrightProcess.stdout.on('data', (chunk) => {
+  child.stdout.on('data', (chunk) => {
+    if (pyrightProcess !== child) return;
     pyrightBuffer = Buffer.concat([pyrightBuffer, chunk]);
 
     while (true) {
@@ -365,7 +377,8 @@ function startPyright(event, rootPath) {
     }
   });
 
-  pyrightProcess.stderr.on('data', (chunk) => {
+  child.stderr.on('data', (chunk) => {
+    if (pyrightProcess !== child) return;
     const text = chunk.toString();
     if (text.includes('Python was not found; run without arguments to install from the Microsoft Store')) {
       return;
@@ -373,13 +386,16 @@ function startPyright(event, rootPath) {
     sendToRenderer(event, 'pyright:stderr', text);
   });
 
-  pyrightProcess.on('error', (error) =>
-    sendToRenderer(event, 'pyright:error', error.message)
-  );
+  child.on('error', (error) => {
+    if (pyrightProcess !== child) return;
+    sendToRenderer(event, 'pyright:error', error.message);
+  });
 
-  pyrightProcess.on('exit', () => {
+  child.on('exit', () => {
+    if (pyrightProcess !== child) return;
     sendToRenderer(event, 'pyright:exit');
     pyrightProcess = null;
+    pyrightBuffer = Buffer.alloc(0);
   });
 
   return processStarted;
