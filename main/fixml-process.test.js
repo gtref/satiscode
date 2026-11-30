@@ -31,6 +31,7 @@ function createHarness() {
         children.push(child);
         return child;
       } };
+      if (id === 'electron-updater') return { autoUpdater: { on() {} } };
       if (id === './main/git-service') return { runGitRequest() {} };
       if (id === './main/settings-manager') return { SettingsManager: class {} };
       return require(id);
