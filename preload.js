@@ -30,6 +30,7 @@ contextBridge.exposeInMainWorld('api', {
   onUpdaterStatus: (callback) => ipcRenderer.on('updater:status', (_event, status) => callback(status)),
   setUserName: (userName) => ipcRenderer.invoke('settings:setUserName', userName),
   setTheme: (theme) => ipcRenderer.invoke('settings:setTheme', theme),
+  setLanguage: (language) => ipcRenderer.invoke('settings:setLanguage', language),
   getSettings: () => ipcRenderer.invoke('settings:get'),
 
   exit: () => ipcRenderer.invoke('app:exit'),
