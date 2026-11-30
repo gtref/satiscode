@@ -61,13 +61,35 @@ server.stdout.on("data", chunk => {
             assert.equal(message.result.contents.value, "Fixson JSON Document");
             received.add("hover");
         } else if (message.method === "textDocument/publishDiagnostics") {
-            if (message.params.diagnostics.length > 0) {
-                const diagnostic = message.params.diagnostics[0];
-                assert.equal(diagnostic.source, "fixson");
-                assert.deepEqual(diagnostic.range.start, { line: 1, character: 10 });
-                received.add("invalid-json-diagnostics");
-            } else {
-                received.add("valid-json-diagnostics");
+            const { uri, diagnostics } = message.params;
+            if (uri === "file:///test.json") {
+                if (diagnostics.length > 0) {
+                    const diagnostic = diagnostics[0];
+                    assert.equal(diagnostic.source, "fixson");
+                    assert.deepEqual(diagnostic.range.start, { line: 1, character: 10 });
+                    assert.match(diagnostic.message, /JSON/);
+                    received.add("invalid-json-diagnostics");
+                } else {
+                    received.add("valid-json-diagnostics");
+                }
+            } else if (uri === "file:///strings.json") {
+                assert.deepEqual(diagnostics, []);
+                received.add("comment-markers-in-strings");
+            } else if (uri === "file:///comments.json") {
+                assert.deepEqual(diagnostics, []);
+                received.add("comments-and-trailing-commas");
+            } else if (uri === "file:///error-after-comments.json") {
+                assert.equal(diagnostics.length, 1);
+                assert.deepEqual(diagnostics[0].range.start, { line: 3, character: 10 });
+                received.add("error-position-after-comments");
+            } else if (uri === "file:///unterminated-comment.json") {
+                assert.equal(diagnostics.length, 1);
+                assert.equal(diagnostics[0].message, "Unterminated block comment");
+                assert.deepEqual(diagnostics[0].range.start, { line: 0, character: 3 });
+                received.add("unterminated-comment");
+            } else if (uri === "file:///leading-comma.json") {
+                assert.equal(diagnostics.length, 1);
+                received.add("leading-comma");
             }
         }
 
@@ -88,7 +110,18 @@ server.on("exit", code => {
         assert.equal(code, null);
         assert.deepEqual(
             [...received].sort(),
-            ["completion", "hover", "initialize", "invalid-json-diagnostics", "valid-json-diagnostics"].sort()
+            [
+                "comment-markers-in-strings",
+                "comments-and-trailing-commas",
+                "completion",
+                "error-position-after-comments",
+                "hover",
+                "initialize",
+                "invalid-json-diagnostics",
+                "leading-comma",
+                "unterminated-comment",
+                "valid-json-diagnostics"
+            ].sort()
         );
     } catch (error) {
         console.error(error);
@@ -155,6 +188,33 @@ setTimeout(() => {
         }
     });
 }, 250);
+
+//
+// Open documents that exercise comment and trailing comma handling
+//
+
+function open(name, text) {
+    send({
+        jsonrpc: "2.0",
+        method: "textDocument/didOpen",
+        params: {
+            textDocument: {
+                uri: `file:///${name}`,
+                languageId: "json",
+                version: 1,
+                text
+            }
+        }
+    });
+}
+
+setTimeout(() => {
+    open("strings.json", '{\n  "homepage": "https://example.com",\n  "files": "src/**/*.ts",\n  "note": "a /* b */ c, }"\n}');
+    open("comments.json", '{\n  // line comment\n  "list": [1, 2, /* inline */],\n  "name": "demo", // trailing\n}');
+    open("error-after-comments.json", '{\n  // see https://example.com\n  /* block */\n  "name": }');
+    open("unterminated-comment.json", "{} /* never closed");
+    open("leading-comma.json", "[,]");
+}, 500);
 
 //
 // Change to valid JSON

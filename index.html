@@ -835,6 +835,16 @@
       await renderDirectory(directoryPath, rootChildren);
     }
 
+      function isInsideDirectory(directoryPath, filePath) {
+        if (!directoryPath || !filePath) return false;
+        const normalize = (value) => {
+          const unified = value.replace(/\\/g, '/').replace(/\/+$/, '');
+          // Windows drive paths are case-insensitive.
+          return /^[a-zA-Z]:/.test(unified) ? unified.toLowerCase() : unified;
+        };
+        return normalize(filePath).startsWith(`${normalize(directoryPath)}/`);
+      }
+
       async function openLoadedFile(file) {
     if (!file) return;
 
@@ -859,11 +869,11 @@
       tabManager.openTab(filePath, model, fileName);
     }
 
-    if (filePath) {
+    // Files inside the open folder leave the tree as it is; anything else browses the file's own folder.
+    if (filePath && !isInsideDirectory(currentDirectory, filePath)) {
       const lastSeparator = Math.max(filePath.lastIndexOf('\\'), filePath.lastIndexOf('/'));
       if (lastSeparator !== -1) {
-        currentDirectory = filePath.substring(0, lastSeparator);
-        await refreshFileTree(currentDirectory);
+        await refreshFileTree(filePath.substring(0, lastSeparator));
       }
     }
   }
@@ -1587,7 +1597,11 @@
 
       document.getElementById('save-as-btn').addEventListener('click', async () => {
         const savedPath = await window.api.saveFile({ filePath: null, content: window.editor.getValue() });
-        if (savedPath) await openLoadedFile({ path: savedPath, content: window.editor.getValue() });
+        if (!savedPath) return;
+        const savedInsideOpenFolder = isInsideDirectory(currentDirectory, savedPath);
+        await openLoadedFile({ path: savedPath, content: window.editor.getValue() });
+        // Show the new file in the tree without changing the open folder.
+        if (savedInsideOpenFolder) await refreshFileTree(currentDirectory);
       });
 
       document.getElementById('git-blame-btn').addEventListener('click', async () => {

@@ -12,29 +12,84 @@ import {
 } from "vscode-languageserver/node";
 
 import { TextDocument } from "vscode-languageserver-textdocument";
-// Simple interface for parse errors used by our lightweight JSONC parser
+
 interface ParseError {
-  error: number;
-  offset: number;
-  length: number;
+    message: string;
+    offset: number;
+    length: number;
+}
+
+// Blanks out comments and trailing commas with spaces, so every remaining
+// character keeps its offset in the original text.
+function stripJsonc(text: string, allowTrailingComma: boolean): { stripped: string; unterminatedComment: number } {
+    const chars = text.split("");
+    let unterminatedComment = -1;
+    let lastComma = -1;
+    let previousToken = "";
+    let index = 0;
+
+    const blank = (from: number, to: number) => {
+        for (let position = from; position < to; position++) {
+            if (chars[position] !== "\n" && chars[position] !== "\r") chars[position] = " ";
+        }
+    };
+
+    while (index < text.length) {
+        const char = text[index];
+
+        if (char === '"') {
+            index++;
+            while (index < text.length && text[index] !== '"' && text[index] !== "\n") {
+                index += text[index] === "\\" ? 2 : 1;
+            }
+            index++;
+            previousToken = '"';
+            lastComma = -1;
+        } else if (char === "/" && text[index + 1] === "/") {
+            const lineEnd = text.indexOf("\n", index);
+            const end = lineEnd === -1 ? text.length : lineEnd;
+            blank(index, end);
+            index = end;
+        } else if (char === "/" && text[index + 1] === "*") {
+            const close = text.indexOf("*/", index + 2);
+            if (close === -1 && unterminatedComment === -1) unterminatedComment = index;
+            const end = close === -1 ? text.length : close + 2;
+            blank(index, end);
+            index = end;
+        } else if (/\s/.test(char)) {
+            index++;
+        } else {
+            if (char === ",") {
+                lastComma = /[[{,]/.test(previousToken) || previousToken === "" ? -1 : index;
+            } else {
+                if ((char === "}" || char === "]") && lastComma !== -1 && allowTrailingComma) {
+                    chars[lastComma] = " ";
+                }
+                lastComma = -1;
+            }
+            previousToken = char;
+            index++;
+        }
+    }
+
+    return { stripped: chars.join(""), unterminatedComment };
 }
 
 function parseJsonc(text: string, errors: ParseError[], options?: { allowTrailingComma?: boolean }) {
-  // Remove // line comments
-  let stripped = text.replace(/\/\/.*$/gm, "");
-  // Remove /* block comments */
-  stripped = stripped.replace(/\/\*[\s\S]*?\*\//g, "");
-  // Optionally handle trailing commas (basic support)
-  if (options?.allowTrailingComma) {
-    stripped = stripped.replace(/,\s*([}\]])/g, "$1");
-  }
-  try {
-    JSON.parse(stripped);
-  } catch (e) {
-    // Populate a generic parse error. Offset handling is approximate.
-    const err = { error: 1, offset: 0, length: 1 } as ParseError;
-    errors.push(err);
-  }
+    const { stripped, unterminatedComment } = stripJsonc(text, options?.allowTrailingComma === true);
+
+    if (unterminatedComment !== -1) {
+        errors.push({ message: "Unterminated block comment", offset: unterminatedComment, length: 2 });
+        return;
+    }
+
+    try {
+        JSON.parse(stripped);
+    } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
+        const offset = getParseErrorOffset(stripped, message);
+        errors.push({ message, offset, length: Math.min(1, text.length - offset) });
+    }
 }
 
 
@@ -125,7 +180,7 @@ function validateDocument(document: TextDocument) {
                 start: document.positionAt(offset),
                 end: document.positionAt(end)
             },
-            message: `Parse error code ${err.error}`,
+            message: err.message,
             source: "fixson"
         });
     }
