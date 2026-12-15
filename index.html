@@ -911,7 +911,7 @@
         window.editor.setModel(tab.model);
         updateMarkdownDisplay(tab);
         updateSourceLanguageLabel();
-        if (!isActiveSatisScriptLanguage()) stopRegisteredLspServers(null);
+        if (!isActiveSatisScriptLanguage()) stopRegisteredLspServers();
 
         if (isActiveCppLanguage()) {
           if (pyrightStarted) {
