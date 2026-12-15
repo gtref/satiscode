@@ -12,6 +12,7 @@ Satiscode is built and maintained with love by an open-source community of devel
 | **@ncs22** | Core Contributor | [@ncs22](https://github.com/ncs22) |
 | **@Igcabr01** | Core Contributor | [@Igcabr01](https://github.com/Igcabr01) |
 | **@ashveet** | Core Contributor | [@ashveet](https://github.com/ashveet) |
+| **@QuantumTechCoder** | Contributor | [@QuantumTechCoder](https://github.com/QuantumTechCoder) |
 
 ---
 

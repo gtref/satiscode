@@ -57,6 +57,7 @@ jobs:
       - name: Install LSP subpackage dependencies
         run: |
           npm --prefix packages/FIXSON-LSP ci
+          npm --prefix packages/FIXSONC-LSP ci
           npm --prefix packages/FIXML-LSP ci
 
       - name: Install TypeScript compiler
@@ -116,6 +117,7 @@ jobs:
       - name: Install LSP subpackage dependencies
         run: |
           npm --prefix packages/FIXSON-LSP ci
+          npm --prefix packages/FIXSONC-LSP ci
           npm --prefix packages/FIXML-LSP ci
 
       - name: Run production build
