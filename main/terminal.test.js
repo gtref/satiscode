@@ -5,8 +5,10 @@ const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
 
-function createHarness() {
+function createHarness({ kill = () => false, platform = process.platform, setTimer = setTimeout, now = Date.now } = {}) {
   const children = [];
+  let recordChild;
+  const spawned = new Promise((resolve) => { recordChild = resolve; });
   const handlers = new Map();
   const listeners = new Map();
   const messages = [];
@@ -17,7 +19,10 @@ function createHarness() {
     }
   };
   const context = vm.createContext({
-    Buffer, console, process, setTimeout, clearTimeout,
+    Buffer, console, clearTimeout,
+    process: { platform, env: process.env, kill },
+    setTimeout: setTimer,
+    Date: { now },
     __dirname: path.resolve(__dirname, '..'),
     require(id) {
       if (id === 'electron') return {
@@ -35,13 +40,22 @@ function createHarness() {
           child.options = options;
           child.stdout = new EventEmitter();
           child.stderr = new EventEmitter();
-          child.stdin = {
-            destroyed: false,
-            writes: [],
-            write(input) { this.writes.push(input); }
+          child.pid = 123 + children.length;
+          child.exitCode = null;
+          child.signalCode = null;
+          child.stdin = new EventEmitter();
+          child.stdin.destroyed = false;
+          child.stdin.writes = [];
+          child.stdin.write = function (input, callback) {
+            this.writes.push(input);
+            callback();
           };
-          child.kill = () => { child.killed = true; };
+          child.kill = (signal) => {
+            child.signalCode = signal;
+            return true;
+          };
           children.push(child);
+          recordChild(child);
           return child;
         }
       };
@@ -54,6 +68,7 @@ function createHarness() {
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8'), context);
   return {
     children,
+    spawned,
     handlers,
     listeners,
     messages,
@@ -66,8 +81,7 @@ test('integrated terminal starts in the workspace and streams shell output', asy
   const harness = createHarness();
   const workingDirectory = process.cwd();
   const starting = harness.invoke('terminal:start', workingDirectory);
-  await new Promise((resolve) => setImmediate(resolve));
-  const child = harness.children[0];
+  const child = await harness.spawned;
   child.emit('spawn');
   const result = await starting;
 
@@ -89,14 +103,14 @@ test('integrated terminal starts in the workspace and streams shell output', asy
 test('integrated terminal writes commands and reports process exit', async () => {
   const harness = createHarness();
   const starting = harness.invoke('terminal:start', process.cwd());
-  await new Promise((resolve) => setImmediate(resolve));
-  const child = harness.children[0];
+  const child = await harness.spawned;
   child.emit('spawn');
   await starting;
 
   await harness.invoke('terminal:write', 'echo hello');
   assert.deepEqual(child.stdin.writes, [`echo hello${process.platform === 'win32' ? '\r\n' : '\n'}`]);
 
+  child.exitCode = 0;
   child.emit('exit', 0, null);
   assert.deepEqual(JSON.parse(JSON.stringify(harness.messages.at(-1))), ['terminal:exit', { code: 0, signal: null }]);
   assert.throws(() => harness.invoke('terminal:write', 'echo later'), /not running/i);
@@ -108,4 +122,54 @@ test('integrated terminal rejects invalid workspace directories without spawning
   await assert.rejects(harness.invoke('terminal:start', ''), /workspace directory is required/i);
   await assert.rejects(harness.invoke('terminal:start', __filename), /not a directory/i);
   assert.equal(harness.children.length, 0);
+});
+
+test('integrated terminal rejects asynchronous input errors and reports recovery once', async () => {
+  const harness = createHarness();
+  const starting = harness.invoke('terminal:start', process.cwd());
+  const child = await harness.spawned;
+  child.emit('spawn');
+  await starting;
+
+  child.stdin.write = (_input, callback) => {
+    queueMicrotask(() => {
+      const error = Object.assign(new Error('broken pipe'), { code: 'EPIPE' });
+      callback(error);
+      child.stdin.emit('error', error);
+    });
+  };
+  await assert.rejects(harness.invoke('terminal:write', 'echo hello'), /broken pipe/);
+  assert.deepEqual(harness.messages, [['terminal:error', 'broken pipe']]);
+  assert.throws(() => harness.invoke('terminal:write', 'echo later'), /not running/i);
+});
+
+test('POSIX terminal shutdown signals the group and escalates if a descendant remains', async () => {
+  const signals = [];
+  let clock = 0;
+  let groupAlive = true;
+  const harness = createHarness({
+    platform: 'linux',
+    now: () => clock,
+    setTimer: (callback, delay) => {
+      clock += delay;
+      queueMicrotask(callback);
+    },
+    kill: (pid, signal) => {
+      if (signal !== 0) signals.push([pid, signal]);
+      if (signal === 'SIGKILL') groupAlive = false;
+      return groupAlive;
+    }
+  });
+  const starting = harness.invoke('terminal:start', process.cwd());
+  const child = await harness.spawned;
+  child.emit('spawn');
+  await starting;
+  assert.equal(child.options.detached, true);
+
+  child.exitCode = 0;
+  child.emit('exit', 0, null);
+  assert.deepEqual(signals, [[-child.pid, 'SIGTERM']]);
+  assert.throws(() => harness.invoke('terminal:write', 'echo later'), /not running/i);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(signals, [[-child.pid, 'SIGTERM'], [-child.pid, 'SIGKILL']]);
 });

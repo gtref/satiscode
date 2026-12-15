@@ -28,7 +28,7 @@ test("SatisScript serves grammar diagnostics, completions, hover, and definition
             buffer = buffer.subarray(bodyStart + bodyLength);
             messages.push(message);
             for (let index = waiters.length - 1; index >= 0; index--) {
-                if (waiters[index].predicate(message)) {
+                if (waiters[index].predicate(message, messages.length - 1)) {
                     waiters.splice(index, 1)[0].resolve(message);
                 }
             }
@@ -43,13 +43,14 @@ test("SatisScript serves grammar diagnostics, completions, hover, and definition
         ]));
     }
 
-    function waitFor(predicate) {
-        const existing = messages.find(predicate);
+    function waitFor(predicate, fromIndex = 0) {
+        const matches = (message, index) => index >= fromIndex && predicate(message);
+        const existing = messages.find(matches);
         if (existing) return Promise.resolve(existing);
         return new Promise((resolve, reject) => {
             const timeout = setTimeout(() => reject(new Error("Timed out waiting for LSP response")), 3000);
             waiters.push({
-                predicate,
+                predicate: matches,
                 resolve: (message) => {
                     clearTimeout(timeout);
                     resolve(message);
@@ -141,6 +142,7 @@ test("SatisScript serves grammar diagnostics, completions, hover, and definition
         assert.match(invalidDiagnostics.params.diagnostics[0].message, /Expected ';'/);
         assert.deepEqual(invalidDiagnostics.params.diagnostics[0].range.start, { line: 1, character: 0 });
 
+        const repairBoundary = messages.length;
         send({
             jsonrpc: "2.0",
             method: "textDocument/didChange",
@@ -152,9 +154,64 @@ test("SatisScript serves grammar diagnostics, completions, hover, and definition
         const clearedDiagnostics = await waitFor((message) =>
             message.method === "textDocument/publishDiagnostics" &&
             message.params.uri === uri &&
-            message.params.diagnostics.length === 0
+            message.params.diagnostics.length === 0,
+            repairBoundary
         );
         assert.deepEqual(clearedDiagnostics.params.diagnostics, []);
+
+        const scopedSource = [
+            "let constructor = 1;",
+            "if (true) {",
+            "  print(constructor);",
+            "  const constructor = 2;",
+            '  print(f"constructor: ${constructor}");',
+            "  let toString = 3;",
+            "  print(toString);",
+            "}",
+            'print(constructor); # constructor',
+            'print("constructor");',
+            "print(toString);"
+        ];
+        const scopeBoundary = messages.length;
+        send({
+            jsonrpc: "2.0",
+            method: "textDocument/didChange",
+            params: {
+                textDocument: { uri, version: 4 },
+                contentChanges: [{ text: scopedSource.join("\n") }]
+            }
+        });
+        const scopeDiagnostics = await waitFor((message) =>
+            message.method === "textDocument/publishDiagnostics" && message.params.uri === uri,
+            scopeBoundary
+        );
+        assert.deepEqual(scopeDiagnostics.params.diagnostics, []);
+
+        let id = 5;
+        async function requestAt(method, line, character) {
+            const requestId = ++id;
+            send({
+                jsonrpc: "2.0", id: requestId, method: `textDocument/${method}`,
+                params: { textDocument: { uri }, position: { line, character } }
+            });
+            return (await waitFor((message) => message.id === requestId)).result;
+        }
+
+        for (const [line, character, declarationLine, declarationColumn, kind, name] of [
+            [2, 8, 0, 4, "let", "constructor"],
+            [4, scopedSource[4].lastIndexOf("constructor"), 3, 8, "const", "constructor"],
+            [6, 8, 5, 6, "let", "toString"],
+            [8, 6, 0, 4, "let", "constructor"]
+        ]) {
+            const target = await requestAt("definition", line, character);
+            assert.deepEqual(target.range.start, { line: declarationLine, character: declarationColumn });
+            const info = await requestAt("hover", line, character);
+            assert.ok(info.contents.value.includes(`\`${kind} ${name}\``));
+        }
+        for (const [line, character] of [[4, 11], [8, 22], [9, 7], [10, 6]]) {
+            assert.equal(await requestAt("hover", line, character), null);
+            assert.equal(await requestAt("definition", line, character), null);
+        }
     } finally {
         const exited = new Promise((resolve) => server.once("exit", resolve));
         server.kill();

@@ -18,6 +18,8 @@ const lspServerBuffers = new Map();
 let settingsManager = null;
 let terminalProcess = null;
 let terminalSender = null;
+let terminalStopping = null;
+const terminalStopTimeout = 1000;
 
 // Auto-updater setup (disabled in development)
 if (app.isPackaged) {
@@ -117,12 +119,52 @@ function stopLspServer(serverId) {
 }
 
 function stopTerminal() {
+  if (terminalStopping) return terminalStopping;
   const child = terminalProcess;
-  terminalProcess = null;
-  terminalSender = null;
-  if (child) child.kill();
+  if (!child) return;
+
+  const windows = process.platform === 'win32';
+  function signal(signalName) {
+    if (!child.pid) return false;
+    try {
+      // POSIX shells run in their own process group, so commands receive the signal too.
+      if (!windows) return process.kill(-child.pid, signalName);
+      if (child.exitCode !== null || child.signalCode !== null) return false;
+      return signalName === 0 || child.kill(signalName);
+    } catch (error) {
+      if (error.code === 'ESRCH') return false;
+      console.warn('Unable to signal the integrated terminal:', error);
+      return true;
+    }
+  }
+
+  async function waitForTermination() {
+    const deadline = Date.now() + terminalStopTimeout;
+    while (signal(0)) {
+      if (Date.now() >= deadline) return false;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    return true;
+  }
+
+  terminalStopping = (async () => {
+    if (signal('SIGTERM') && !(await waitForTermination())) {
+      signal('SIGKILL');
+      await waitForTermination();
+    }
+  })().finally(() => {
+    terminalProcess = null;
+    terminalSender = null;
+    terminalStopping = null;
+  });
+  return terminalStopping;
 }
 
+function recoverTerminal(child, error) {
+  if (terminalProcess !== child || terminalStopping) return;
+  if (!terminalSender.isDestroyed()) terminalSender.send('terminal:error', error.message);
+  void stopTerminal();
+}
 
 function findProjectRoot(startPath) {
   let currentPath = path.resolve(startPath || process.cwd());
@@ -581,9 +623,11 @@ ipcMain.handle('terminal:start', async (event, directoryPath) => {
     : process.env.SHELL || (process.platform === 'darwin' ? '/bin/zsh' : '/bin/sh');
   const args = process.platform === 'win32' ? ['/Q'] : ['-i'];
 
-  stopTerminal();
+  while (terminalProcess) await stopTerminal();
+  if (isQuitting) throw new Error('The application is quitting.');
   const child = spawn(command, args, {
     cwd: workingDirectory,
+    detached: process.platform !== 'win32',
     env: process.env,
     stdio: ['pipe', 'pipe', 'pipe'],
     windowsHide: true
@@ -592,22 +636,22 @@ ipcMain.handle('terminal:start', async (event, directoryPath) => {
   terminalSender = event.sender;
 
   child.stdout.on('data', (chunk) => {
-    if (terminalProcess === child && !terminalSender.isDestroyed()) {
+    if (terminalProcess === child && !terminalStopping && !terminalSender.isDestroyed()) {
       terminalSender.send('terminal:output', chunk.toString());
     }
   });
   child.stderr.on('data', (chunk) => {
-    if (terminalProcess === child && !terminalSender.isDestroyed()) {
+    if (terminalProcess === child && !terminalStopping && !terminalSender.isDestroyed()) {
       terminalSender.send('terminal:output', chunk.toString());
     }
   });
+  child.stdin.on('error', (error) => recoverTerminal(child, error));
   child.once('exit', (code, signal) => {
-    if (terminalProcess !== child) return;
+    if (terminalProcess !== child || terminalStopping) return;
     if (terminalSender && !terminalSender.isDestroyed()) {
       terminalSender.send('terminal:exit', { code, signal });
     }
-    terminalProcess = null;
-    terminalSender = null;
+    void stopTerminal();
   });
   return new Promise((resolve, reject) => {
     let started = false;
@@ -622,8 +666,8 @@ ipcMain.handle('terminal:start', async (event, directoryPath) => {
           terminalSender = null;
         }
         reject(error);
-      } else if (terminalProcess === child && !terminalSender.isDestroyed()) {
-        terminalSender.send('terminal:error', error.message);
+      } else {
+        recoverTerminal(child, error);
       }
     });
   });
@@ -631,10 +675,20 @@ ipcMain.handle('terminal:start', async (event, directoryPath) => {
 
 ipcMain.handle('terminal:write', (_event, input) => {
   if (typeof input !== 'string') throw new TypeError('Terminal input must be a string.');
-  if (!terminalProcess || terminalProcess.stdin.destroyed) {
+  if (!terminalProcess || terminalStopping || terminalProcess.stdin.destroyed) {
     throw new Error('The terminal process is not running.');
   }
-  terminalProcess.stdin.write(`${input}${process.platform === 'win32' ? '\r\n' : '\n'}`);
+  const child = terminalProcess;
+  return new Promise((resolve, reject) => {
+    child.stdin.write(`${input}${process.platform === 'win32' ? '\r\n' : '\n'}`, (error) => {
+      if (error) {
+        recoverTerminal(child, error);
+        reject(error);
+      } else {
+        resolve();
+      }
+    });
+  });
 });
 
 // File Save Handler
@@ -674,19 +728,19 @@ ipcMain.handle('app:exit', async () => {
   await Promise.all([
     gracefulStopClangd(),
     gracefulStopPyright(),
+    stopTerminal(),
     ...[...lspServers.keys()].map(gracefulStopLspServer)
   ]);
-  stopTerminal();
   app.quit();
 });
 app.on('before-quit', (event) => {
   if (isQuitting) return;
   isQuitting = true;
   event.preventDefault();
-  stopTerminal();
   Promise.all([
     gracefulStopClangd(),
     gracefulStopPyright(),
+    stopTerminal(),
     ...[...lspServers.keys()].map(gracefulStopLspServer)
   ]).finally(() => app.quit());
 });

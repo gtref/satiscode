@@ -45,7 +45,7 @@ const KEYWORDS: Record<string, TokenKind> = {
     false: "false"
 };
 
-function tokenize(source: string): Token[] {
+function tokenize(source: string, through = source.length): Token[] {
     const tokens: Token[] = [];
     let index = 0;
 
@@ -98,7 +98,7 @@ function tokenize(source: string): Token[] {
         syntaxIssue("Unterminated f-string", start, source.length - start);
     };
 
-    while (index < source.length) {
+    while (index < source.length && index <= through) {
         const char = source[index];
         if (/\s/.test(char)) {
             index++;
@@ -116,7 +116,7 @@ function tokenize(source: string): Token[] {
             const start = index++;
             while (/[A-Za-z0-9_]/.test(source[index] ?? "")) index++;
             const value = source.slice(start, index);
-            add(KEYWORDS[value] ?? "identifier", value, start);
+            add(Object.hasOwn(KEYWORDS, value) ? KEYWORDS[value] : "identifier", value, start);
             continue;
         }
         if (/\d/.test(char)) {
@@ -305,15 +305,21 @@ interface Declaration {
     token: Token;
 }
 
-function declarations(tokens: Token[]): Declaration[] {
-    const result: Declaration[] = [];
+function declarations(tokens: Token[], through?: number): Declaration[] {
+    const scopes: Declaration[][] = [[]];
     for (let index = 0; index < tokens.length - 1; index++) {
         const token = tokens[index];
-        if ((token.kind === "let" || token.kind === "const") && tokens[index + 1].kind === "identifier") {
-            result.push({ name: tokens[index + 1].value, kind: token.kind, token: tokens[index + 1] });
+        if (through !== undefined) {
+            if (token.offset > through) break;
+            if (token.kind === "{") scopes.push([]);
+            if (token.kind === "}" && scopes.length > 1) scopes.pop();
+        }
+        const name = tokens[index + 1];
+        if ((token.kind === "let" || token.kind === "const") && name.kind === "identifier") {
+            scopes[scopes.length - 1].push({ name: name.value, kind: token.kind, token: name });
         }
     }
-    return result;
+    return scopes.flat();
 }
 
 function validateDocument(document: TextDocument): void {
@@ -416,62 +422,47 @@ connection.onCompletion(({ textDocument }): CompletionItem[] => {
     return [...KEYWORD_COMPLETIONS, ...variableItems];
 });
 
-function wordAt(document: TextDocument, position: Position): { word: string; start: number; end: number } | null {
-    const source = document.getText();
+function symbolAt(document: TextDocument, position: Position) {
     const offset = document.offsetAt(position);
-    let start = offset;
-    let end = offset;
-    while (start > 0 && /[A-Za-z0-9_]/.test(source[start - 1])) start--;
-    while (end < source.length && /[A-Za-z0-9_]/.test(source[end])) end++;
-    return start === end ? null : { word: source.slice(start, end), start, end };
+    let tokens: Token[];
+    try {
+        tokens = tokenize(document.getText(), offset);
+    } catch (error: unknown) {
+        if (error instanceof SyntaxIssue) return null;
+        throw error;
+    }
+
+    const token = tokens.find(({ offset: start, end }) => start <= offset && offset < end);
+    if (!token) return null;
+    const keywordHelp = Object.hasOwn(KEYWORD_HOVER, token.kind) ? KEYWORD_HOVER[token.kind] : undefined;
+    const declaration = token.kind === "identifier"
+        ? declarations(tokens, token.offset).reverse().find(({ name }) => name === token.value)
+        : undefined;
+    return { token, keywordHelp, declaration };
 }
 
 connection.onHover(({ textDocument, position }) => {
     const document = documents.get(textDocument.uri);
     if (!document) return null;
-    const symbol = wordAt(document, position);
+    const symbol = symbolAt(document, position);
     if (!symbol) return null;
-
-    const keywordHelp = KEYWORD_HOVER[symbol.word];
-    if (keywordHelp) {
-        return {
-            contents: { kind: "markdown", value: keywordHelp },
-            range: { start: document.positionAt(symbol.start), end: document.positionAt(symbol.end) }
-        };
-    }
-
-    let tokens: Token[];
-    try {
-        tokens = tokenize(document.getText());
-    } catch (error: unknown) {
-        if (error instanceof SyntaxIssue) return null;
-        throw error;
-    }
-    const declaration = declarations(tokens).find(({ name }) => name === symbol.word);
+    const { token, keywordHelp, declaration } = symbol;
+    const range = { start: document.positionAt(token.offset), end: document.positionAt(token.end) };
+    if (keywordHelp) return { contents: { kind: "markdown", value: keywordHelp }, range };
     if (!declaration) return null;
     return {
         contents: {
             kind: "markdown",
             value: `\`${declaration.kind} ${declaration.name}\` — ${declaration.kind === "let" ? "mutable" : "immutable"} variable.`
         },
-        range: { start: document.positionAt(symbol.start), end: document.positionAt(symbol.end) }
+        range
     };
 });
 
 connection.onDefinition(({ textDocument, position }): Location | null => {
     const document = documents.get(textDocument.uri);
     if (!document) return null;
-    const symbol = wordAt(document, position);
-    if (!symbol || KEYWORD_HOVER[symbol.word]) return null;
-
-    let tokens: Token[];
-    try {
-        tokens = tokenize(document.getText());
-    } catch (error: unknown) {
-        if (error instanceof SyntaxIssue) return null;
-        throw error;
-    }
-    const declaration = declarations(tokens).find(({ name }) => name === symbol.word);
+    const declaration = symbolAt(document, position)?.declaration;
     if (!declaration) return null;
     return {
         uri: document.uri,

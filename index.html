@@ -286,6 +286,8 @@
       let clangdStarted = false;
       let pyrightStarted = false;
       let fixsonStarted = false;
+      let fixsonReady = false;
+      let fixsonGeneration = 0;
       let fixmlStarted = false;
       const registeredLspServers = new Map();
       let currentDirectory = null;
@@ -380,7 +382,7 @@
         }
       };
       const virtualDocumentUri = (workspacePath, language) => {
-        const ext = language === 'c' ? 'c' : language === 'cpp' ? 'cpp' : language === 'python' ? 'py' : language === 'json' ? 'json' : language === 'satisscript' ? 'ss' : 'txt';
+        const ext = language === 'c' ? 'c' : language === 'cpp' ? 'cpp' : language === 'python' ? 'py' : language === 'json' ? 'json' : 'txt';
         return pathToUri(`${workspacePath}\\untitled.${ext}`);
       };
       const positionToLsp = (position) => ({ line: position.lineNumber - 1, character: position.column - 1 });
@@ -574,6 +576,7 @@
 
       async function startLspServer(server) {
         if (!server.matches()) return;
+        currentDocumentUri ||= window.editor.getModel().uri.toString();
         if (server.started) {
           if (server.ready) openLspDocument(server);
           return;
@@ -593,7 +596,6 @@
           const rootPath = currentFilePath && lastSeparator >= 0
             ? currentFilePath.slice(0, lastSeparator)
             : workspacePath;
-          currentDocumentUri = currentDocumentUri || virtualDocumentUri(workspacePath, server.languageId);
           await window.api.startLanguageServer(server.id, rootPath || undefined);
           if (!server.started || server.generation !== generation) return;
           await sendLspRequest(server, 'initialize', {
@@ -641,6 +643,14 @@
 
       function registerLspProviders(server) {
         if (server.capabilities.completion) {
+          const { CompletionItemKind } = monaco.languages;
+          // LSP and Monaco assign different numbers to these completion kinds.
+          const completionKinds = new Map([
+            [3, CompletionItemKind.Function],
+            [6, CompletionItemKind.Variable],
+            [14, CompletionItemKind.Keyword],
+            [15, CompletionItemKind.Snippet]
+          ]);
           monaco.languages.registerCompletionItemProvider(server.languageId, {
             triggerCharacters: server.completionTriggerCharacters || [],
             provideCompletionItems: async (_model, position) => {
@@ -653,7 +663,7 @@
               return {
                 suggestions: items.map((item) => ({
                   label: item.label,
-                  kind: item.kind || monaco.languages.CompletionItemKind.Text,
+                  kind: completionKinds.get(item.kind) ?? CompletionItemKind.Text,
                   insertText: item.insertText || item.label,
                   insertTextRules: item.insertTextFormat === 2
                     ? monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet
@@ -688,15 +698,19 @@
           monaco.languages.registerDefinitionProvider(server.languageId, {
             provideDefinition: async (_model, position) => {
               if (!server.ready || !server.matches() || !currentDocumentUri) return [];
+              const requestedUri = currentDocumentUri;
               const result = await sendLspRequest(server, 'textDocument/definition', {
-                textDocument: { uri: currentDocumentUri },
+                textDocument: { uri: requestedUri },
                 position: positionToLsp(position)
               });
               const locations = Array.isArray(result) ? result : result ? [result] : [];
-              return locations.map((location) => ({
-                uri: monaco.Uri.parse(location.targetUri || location.uri),
-                range: rangeToMonaco(location.targetSelectionRange || location.targetRange || location.range)
-              }));
+              return locations.map((location) => {
+                const targetUri = location.targetUri || location.uri;
+                return {
+                  uri: targetUri === requestedUri ? _model.uri : monaco.Uri.parse(targetUri),
+                  range: rangeToMonaco(location.targetSelectionRange || location.targetRange || location.range)
+                };
+              });
             }
           });
         }
@@ -778,6 +792,7 @@
           if (currentDocumentUri) sendFixsonNotification('textDocument/didClose', { textDocument: { uri: currentDocumentUri } });
           window.api.stopFixson();
           fixsonStarted = false;
+          fixsonReady = false;
         }
         if (fixmlStarted) {
           if (currentDocumentUri) sendFixmlNotification('textDocument/didClose', { textDocument: { uri: currentDocumentUri } });
@@ -921,6 +936,7 @@
           if (fixsonStarted) {
             window.api.stopFixson();
             fixsonStarted = false;
+            fixsonReady = false;
           }
           if (fixmlStarted) {
             window.api.stopFixml();
@@ -951,6 +967,7 @@
           if (fixsonStarted) {
             window.api.stopFixson();
             fixsonStarted = false;
+            fixsonReady = false;
           }
           if (fixmlStarted) {
             window.api.stopFixml();
@@ -986,7 +1003,7 @@
             window.api.stopFixml();
             fixmlStarted = false;
           }
-          if (fixsonStarted && currentDocumentUri) {
+          if (fixsonReady && currentDocumentUri) {
             sendFixsonNotification('textDocument/didOpen', {
               textDocument: {
                 uri: currentDocumentUri,
@@ -996,11 +1013,7 @@
               }
             });
             setEditorStatus('fixsonReady');
-          } else {
-            if (fixsonStarted) {
-              window.api.stopFixson();
-              fixsonStarted = false;
-            }
+          } else if (!fixsonStarted || fixsonReady) {
             startFixsonServer();
           }
         } else if (isActiveXmlLanguage()) {
@@ -1015,6 +1028,7 @@
           if (fixsonStarted) {
             window.api.stopFixson();
             fixsonStarted = false;
+            fixsonReady = false;
           }
           if (fixmlStarted && currentDocumentUri) {
             sendFixmlNotification('textDocument/didOpen', {
@@ -1046,6 +1060,7 @@
           if (fixsonStarted) {
             window.api.stopFixson();
             fixsonStarted = false;
+            fixsonReady = false;
           }
           if (fixmlStarted) {
             window.api.stopFixml();
@@ -1342,23 +1357,34 @@
         if (!isActiveJsonLanguage()) return;
         if (fixsonStarted) window.api.stopFixson();
         fixsonStarted = true;
+        fixsonReady = false;
+        const generation = ++fixsonGeneration;
+        const isCurrent = () => fixsonStarted && generation === fixsonGeneration;
         setEditorStatus('fixsonStarting');
-        const workspacePath = currentDirectory || await window.api.getWorkspacePath();
-        const rootPath = currentFilePath ? currentFilePath.substring(0, Math.max(currentFilePath.lastIndexOf('\\'), currentFilePath.lastIndexOf('/'))) : workspacePath;
-        currentDocumentUri = currentDocumentUri || virtualDocumentUri(workspacePath, 'json');
-        console.info(`Starting FIXSON for ${currentDocumentUri}`);
-        window.api.startFixson(rootPath || undefined).then(() => sendFixsonRequest('initialize', {
-          processId: null,
-          rootUri: pathToUri(rootPath),
-          capabilities: {
-            textDocument: {
-              synchronization: { didSave: true },
-              completion: { completionItem: { snippetSupport: true } },
-              hover: { contentFormat: ['markdown', 'plaintext'] }
+        try {
+          const workspacePath = currentDirectory || await window.api.getWorkspacePath();
+          if (!isCurrent()) return;
+          const lastSeparator = Math.max((currentFilePath || '').lastIndexOf('\\'), (currentFilePath || '').lastIndexOf('/'));
+          const rootPath = currentFilePath ? currentFilePath.substring(0, lastSeparator) : workspacePath;
+          currentDocumentUri ||= virtualDocumentUri(workspacePath, 'json');
+          console.info(`Starting FIXSON for ${currentDocumentUri}`);
+          await window.api.startFixson(rootPath || undefined);
+          if (!isCurrent()) return;
+          await sendFixsonRequest('initialize', {
+            processId: null,
+            rootUri: pathToUri(rootPath),
+            capabilities: {
+              textDocument: {
+                synchronization: { didSave: true },
+                completion: { completionItem: { snippetSupport: true } },
+                hover: { contentFormat: ['markdown', 'plaintext'] }
+              }
             }
-          }
-        })).then(() => {
+          });
+          if (!isCurrent()) return;
           sendFixsonNotification('initialized', {});
+          fixsonReady = true;
+          currentDocumentUri ||= virtualDocumentUri(workspacePath, 'json');
           sendFixsonNotification('textDocument/didOpen', {
             textDocument: {
               uri: currentDocumentUri,
@@ -1368,11 +1394,13 @@
             }
           });
           setEditorStatus('fixsonReady');
-        }).catch((error) => {
+        } catch (error) {
+          if (!isCurrent()) return;
           fixsonStarted = false;
+          fixsonReady = false;
           console.warn(`FIXSON is unavailable. JSON editing will continue without language services: ${error.message || error}`);
           setEditorStatus('fixsonUnavailable');
-        });
+        }
       }
 
       async function startFixmlServer() {
@@ -1547,6 +1575,7 @@
       });
       window.api.onFixsonError((message) => {
         fixsonStarted = false;
+        fixsonReady = false;
         fixsonPendingRequests.forEach((request) => request.reject(new Error(message)));
         fixsonPendingRequests.clear();
         console.warn(`FIXSON is unavailable. JSON editing will continue without language services: ${message}`);
@@ -1555,6 +1584,7 @@
       window.api.onFixsonStderr((message) => console.warn(`FIXSON: ${message.trim()}`));
       window.api.onFixsonExit(() => {
         fixsonStarted = false;
+        fixsonReady = false;
         const error = new Error('FIXSON exited before completing its requests.');
         fixsonPendingRequests.forEach((request) => request.reject(error));
         fixsonPendingRequests.clear();
@@ -1828,6 +1858,7 @@
               if (previousDocumentUri) sendFixsonNotification('textDocument/didClose', { textDocument: { uri: previousDocumentUri } });
               window.api.stopFixson();
               fixsonStarted = false;
+              fixsonReady = false;
             }
             if (fixmlStarted) {
               if (previousDocumentUri) sendFixmlNotification('textDocument/didClose', { textDocument: { uri: previousDocumentUri } });
@@ -1849,6 +1880,7 @@
               if (previousDocumentUri) sendFixsonNotification('textDocument/didClose', { textDocument: { uri: previousDocumentUri } });
               window.api.stopFixson();
               fixsonStarted = false;
+              fixsonReady = false;
             }
             if (fixmlStarted) {
               if (previousDocumentUri) sendFixmlNotification('textDocument/didClose', { textDocument: { uri: previousDocumentUri } });
@@ -1878,9 +1910,7 @@
             }
             if (!fixsonStarted) {
               startFixsonServer();
-            } else if (!server.ready) {
-              return;
-            } else if (previousDocumentUri !== currentDocumentUri) {
+            } else if (fixsonReady && previousDocumentUri !== currentDocumentUri) {
               if (previousDocumentUri) {
                 sendFixsonNotification('textDocument/didClose', { textDocument: { uri: previousDocumentUri } });
               }
@@ -1892,7 +1922,7 @@
                   text: tab.model.getValue()
                 }
               });
-            } else {
+            } else if (fixsonReady) {
               sendFixsonNotification('textDocument/didSave', { textDocument: { uri: currentDocumentUri } });
             }
           } else if (isActiveXmlLanguage()) {
@@ -1910,6 +1940,7 @@
               if (previousDocumentUri) sendFixsonNotification('textDocument/didClose', { textDocument: { uri: previousDocumentUri } });
               window.api.stopFixson();
               fixsonStarted = false;
+              fixsonReady = false;
             }
             if (!fixmlStarted) {
               startFixmlServer();
@@ -1944,6 +1975,7 @@
               if (previousDocumentUri) sendFixsonNotification('textDocument/didClose', { textDocument: { uri: previousDocumentUri } });
               window.api.stopFixson();
               fixsonStarted = false;
+              fixsonReady = false;
             }
             if (fixmlStarted) {
               if (previousDocumentUri) sendFixmlNotification('textDocument/didClose', { textDocument: { uri: previousDocumentUri } });

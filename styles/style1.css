@@ -504,7 +504,8 @@ body {
   overflow-y: auto;
 }
 
-.bottom-panel-content[hidden] {
+#problems-content[hidden],
+#terminal-content[hidden] {
   display: none;
 }
 
