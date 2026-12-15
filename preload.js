@@ -22,6 +22,11 @@ contextBridge.exposeInMainWorld('api', {
   saveFile: (data) => ipcRenderer.invoke('file:save', data),
   listDirectory: (directoryPath) => ipcRenderer.invoke('directory:list', directoryPath),
   openFolder: () => ipcRenderer.invoke('dialog:openFolder'),
+  startTerminal: (directoryPath) => ipcRenderer.invoke('terminal:start', directoryPath),
+  writeTerminal: (input) => ipcRenderer.invoke('terminal:write', input),
+  onTerminalOutput: (callback) => ipcRenderer.on('terminal:output', (_event, output) => callback(output)),
+  onTerminalError: (callback) => ipcRenderer.on('terminal:error', (_event, error) => callback(error)),
+  onTerminalExit: (callback) => ipcRenderer.on('terminal:exit', (_event, exit) => callback(exit)),
   setGitWorkspace: (workspace) => gitUi?.setWorkspace(workspace),
   gitBlame: (workspace, filePath) => gitApi.run('blame', workspace, [filePath]),
   updaterCheck: () => ipcRenderer.invoke('updater:check'),
@@ -68,5 +73,13 @@ contextBridge.exposeInMainWorld('api', {
   onFixmlMessage: (callback) => ipcRenderer.on('fixml:message', (_event, message) => callback(message)),
   onFixmlStderr: (callback) => ipcRenderer.on('fixml:stderr', (_event, message) => callback(message)),
   onFixmlError: (callback) => ipcRenderer.on('fixml:error', (_event, message) => callback(message)),
-  onFixmlExit: (callback) => ipcRenderer.on('fixml:exit', () => callback())
+  onFixmlExit: (callback) => ipcRenderer.on('fixml:exit', () => callback()),
+
+  startLanguageServer: (serverId, rootPath) => ipcRenderer.invoke(`${serverId}:start`, rootPath),
+  sendLanguageServerMessage: (serverId, message) => ipcRenderer.send(`${serverId}:message`, message),
+  stopLanguageServer: (serverId) => ipcRenderer.send(`${serverId}:stop`),
+  onLanguageServerMessage: (serverId, callback) => ipcRenderer.on(`${serverId}:message`, (_event, message) => callback(message)),
+  onLanguageServerStderr: (serverId, callback) => ipcRenderer.on(`${serverId}:stderr`, (_event, message) => callback(message)),
+  onLanguageServerError: (serverId, callback) => ipcRenderer.on(`${serverId}:error`, (_event, message) => callback(message)),
+  onLanguageServerExit: (serverId, callback) => ipcRenderer.on(`${serverId}:exit`, () => callback())
 });

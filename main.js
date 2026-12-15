@@ -12,11 +12,14 @@ let clangdBuffer = Buffer.alloc(0);
 let isQuitting = false;
 let pyrightProcess = null;
 let pyrightBuffer = Buffer.alloc(0);
-let fixsonProcess = null;
-let fixsonBuffer = Buffer.alloc(0);
-let fixmlProcess = null;
-let fixmlBuffer = Buffer.alloc(0);
+const lspServers = new Map();
+const lspServerProcesses = new Map();
+const lspServerBuffers = new Map();
 let settingsManager = null;
+let terminalProcess = null;
+let terminalSender = null;
+let terminalStopping = null;
+const terminalStopTimeout = 1000;
 
 // Auto-updater setup (disabled in development)
 if (app.isPackaged) {
@@ -83,18 +86,12 @@ function sendToPyright(message) {
   pyrightProcess.stdin.write(Buffer.concat([header, body]));
 }
 
-function sendToFixson(message) {
-  if (!fixsonProcess || fixsonProcess.stdin.destroyed) return;
+function sendToLspServer(serverId, message) {
+  const child = lspServerProcesses.get(serverId);
+  if (!child || child.stdin.destroyed) return;
   const body = Buffer.from(JSON.stringify(message), 'utf8');
   const header = Buffer.from(`Content-Length: ${body.length}\r\n\r\n`, 'ascii');
-  fixsonProcess.stdin.write(Buffer.concat([header, body]));
-}
-
-function sendToFixml(message) {
-  if (!fixmlProcess || fixmlProcess.stdin.destroyed) return;
-  const body = Buffer.from(JSON.stringify(message), 'utf8');
-  const header = Buffer.from(`Content-Length: ${body.length}\r\n\r\n`, 'ascii');
-  fixmlProcess.stdin.write(Buffer.concat([header, body]));
+  child.stdin.write(Buffer.concat([header, body]));
 }
 
 
@@ -114,18 +111,60 @@ function stopPyright() {
   pyrightBuffer = Buffer.alloc(0);
 }
 
-function stopFixson() {
-  if (fixsonProcess) fixsonProcess.kill();
-  fixsonProcess = null;
-  fixsonBuffer = Buffer.alloc(0);
+function stopLspServer(serverId) {
+  const child = lspServerProcesses.get(serverId);
+  if (child) child.kill();
+  lspServerProcesses.delete(serverId);
+  lspServerBuffers.delete(serverId);
 }
 
-function stopFixml() {
-  if (fixmlProcess) fixmlProcess.kill();
-  fixmlProcess = null;
-  fixmlBuffer = Buffer.alloc(0);
+function stopTerminal() {
+  if (terminalStopping) return terminalStopping;
+  const child = terminalProcess;
+  if (!child) return;
+
+  const windows = process.platform === 'win32';
+  function signal(signalName) {
+    if (!child.pid) return false;
+    try {
+      // POSIX shells run in their own process group, so commands receive the signal too.
+      if (!windows) return process.kill(-child.pid, signalName);
+      if (child.exitCode !== null || child.signalCode !== null) return false;
+      return signalName === 0 || child.kill(signalName);
+    } catch (error) {
+      if (error.code === 'ESRCH') return false;
+      console.warn('Unable to signal the integrated terminal:', error);
+      return true;
+    }
+  }
+
+  async function waitForTermination() {
+    const deadline = Date.now() + terminalStopTimeout;
+    while (signal(0)) {
+      if (Date.now() >= deadline) return false;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    return true;
+  }
+
+  terminalStopping = (async () => {
+    if (signal('SIGTERM') && !(await waitForTermination())) {
+      signal('SIGKILL');
+      await waitForTermination();
+    }
+  })().finally(() => {
+    terminalProcess = null;
+    terminalSender = null;
+    terminalStopping = null;
+  });
+  return terminalStopping;
 }
 
+function recoverTerminal(child, error) {
+  if (terminalProcess !== child || terminalStopping) return;
+  if (!terminalSender.isDestroyed()) terminalSender.send('terminal:error', error.message);
+  void stopTerminal();
+}
 
 function findProjectRoot(startPath) {
   let currentPath = path.resolve(startPath || process.cwd());
@@ -197,52 +236,28 @@ function gracefulStopPyright() {
   });
 }
 
-function gracefulStopFixson() {
-  if (!fixsonProcess) return Promise.resolve();
-  const processToStop = fixsonProcess;
+function gracefulStopLspServer(serverId) {
+  const processToStop = lspServerProcesses.get(serverId);
+  if (!processToStop) return Promise.resolve();
   return new Promise((resolve) => {
     let settled = false;
     const finish = () => {
       if (settled) return;
       settled = true;
       clearTimeout(timeout);
-      if (fixsonProcess === processToStop) stopFixson();
+      if (lspServerProcesses.get(serverId) === processToStop) stopLspServer(serverId);
       resolve();
     };
     const timeout = setTimeout(finish, 1000);
     processToStop.once('exit', finish);
-    sendToFixson({ jsonrpc: '2.0', id: Date.now(), method: 'shutdown', params: null });
+    sendToLspServer(serverId, { jsonrpc: '2.0', id: Date.now(), method: 'shutdown', params: null });
     setTimeout(() => {
       if (!settled && !processToStop.killed) {
-        sendToFixson({ jsonrpc: '2.0', method: 'exit', params: null });
+        sendToLspServer(serverId, { jsonrpc: '2.0', method: 'exit', params: null });
       }
     }, 250);
   });
 }
-
-function gracefulStopFixml() {
-  if (!fixmlProcess) return Promise.resolve();
-  const processToStop = fixmlProcess;
-  return new Promise((resolve) => {
-    let settled = false;
-    const finish = () => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timeout);
-      if (fixmlProcess === processToStop) stopFixml();
-      resolve();
-    };
-    const timeout = setTimeout(finish, 1000);
-    processToStop.once('exit', finish);
-    sendToFixml({ jsonrpc: '2.0', id: Date.now(), method: 'shutdown', params: null });
-    setTimeout(() => {
-      if (!settled && !processToStop.killed) {
-        sendToFixml({ jsonrpc: '2.0', method: 'exit', params: null });
-      }
-    }, 250);
-  });
-}
-
 
 function getClangdPath() {
   const isWin = process.platform === 'win32';
@@ -255,19 +270,6 @@ function getPyrightPath() {
   const baseDir = app.isPackaged ? process.resourcesPath : __dirname;
   return path.join(baseDir, 'PythonLSP', 'pyright-langserver.js');
 }
-
-function getFixsonPath() {
-  return app.isPackaged
-    ? path.join(process.resourcesPath, 'FIXSON-LSP', 'dist', 'server.js')
-    : path.join(__dirname, 'packages', 'FIXSON-LSP', 'dist', 'server.js');
-}
-
-function getFixmlPath() {
-  return app.isPackaged
-    ? path.join(process.resourcesPath, 'FIXML-LSP', 'dist', 'server.js')
-    : path.join(__dirname, 'packages', 'FIXML-LSP', 'dist', 'server.js');
-}
-
 
 function startClangd(event, rootPath) {
   stopClangd();
@@ -401,133 +403,84 @@ function startPyright(event, rootPath) {
   return processStarted;
 }
 
-function startFixson(event, rootPath) {
-  stopFixson();
+function registerLspServer(id, packageName) {
+  if (!/^[a-z][a-z0-9-]*$/.test(id) || lspServers.has(id)) {
+    throw new Error(`Invalid or duplicate LSP server id: ${id}`);
+  }
+  lspServers.set(id, { packageName });
 
-  const projectRoot = path.resolve(rootPath || process.cwd());
-  const fixsonCommand = getFixsonPath();
-
-  const child = spawn(process.execPath, [fixsonCommand, '--stdio'], {
-    cwd: projectRoot,
-    env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
-    stdio: ['pipe', 'pipe', 'pipe']
-  });
-  fixsonProcess = child;
-
-  const processStarted = new Promise((resolve, reject) => {
-    child.once('spawn', () => resolve({ projectRoot, command: fixsonCommand }));
-    child.once('error', reject);
-  });
-
-  child.stdout.on('data', (chunk) => {
-    if (fixsonProcess !== child) return;
-    fixsonBuffer = Buffer.concat([fixsonBuffer, chunk]);
-
-    while (true) {
-      const headerEnd = fixsonBuffer.indexOf('\r\n\r\n');
-      if (headerEnd < 0) break;
-
-      const header = fixsonBuffer.subarray(0, headerEnd).toString('ascii');
-      const lengthMatch = header.match(/Content-Length:\s*(\d+)/i);
-      if (!lengthMatch) {
-        fixsonBuffer = fixsonBuffer.subarray(headerEnd + 4);
-        continue;
-      }
-
-      const bodyLength = Number(lengthMatch[1]);
-      const bodyStart = headerEnd + 4;
-      if (fixsonBuffer.length < bodyStart + bodyLength) break;
-
-      const body = fixsonBuffer.subarray(bodyStart, bodyStart + bodyLength).toString('utf8');
-      fixsonBuffer = fixsonBuffer.subarray(bodyStart + bodyLength);
-
-      try {
-        sendToRenderer(event, 'fixson:message', JSON.parse(body));
-      } catch (error) {
-        console.error('Invalid FIXSON message:', error);
-      }
-    }
-  });
-
-  child.stderr.on('data', (chunk) => {
-    if (fixsonProcess !== child) return;
-    sendToRenderer(event, 'fixson:stderr', chunk.toString());
-  });
-  child.on('error', (error) => {
-    if (fixsonProcess !== child) return;
-    sendToRenderer(event, 'fixson:error', error.message);
-  });
-  child.on('exit', () => {
-    if (fixsonProcess !== child) return;
-    sendToRenderer(event, 'fixson:exit');
-    fixsonProcess = null;
-    fixsonBuffer = Buffer.alloc(0);
-  });
-
-  return processStarted;
+  ipcMain.handle(`${id}:start`, (event, rootPath) => startLspServer(event, id, rootPath));
+  ipcMain.on(`${id}:message`, (_event, message) => sendToLspServer(id, message));
+  ipcMain.on(`${id}:stop`, () => stopLspServer(id));
 }
 
-function startFixml(event, rootPath) {
-  stopFixml();
+function startLspServer(event, serverId, rootPath) {
+  const server = lspServers.get(serverId);
+  if (!server) throw new Error(`LSP server is not registered: ${serverId}`);
+  stopLspServer(serverId);
 
   const projectRoot = path.resolve(rootPath || process.cwd());
-  const fixmlCommand = getFixmlPath();
-
-  const child = spawn(process.execPath, [fixmlCommand, '--stdio'], {
+  const command = app.isPackaged
+    ? path.join(process.resourcesPath, server.packageName, 'dist', 'server.js')
+    : path.join(__dirname, 'packages', server.packageName, 'dist', 'server.js');
+  const child = spawn(process.execPath, [command, '--stdio'], {
     cwd: projectRoot,
     env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
     stdio: ['pipe', 'pipe', 'pipe']
   });
-  fixmlProcess = child;
+  lspServerProcesses.set(serverId, child);
+  lspServerBuffers.set(serverId, Buffer.alloc(0));
 
   const processStarted = new Promise((resolve, reject) => {
-    child.once('spawn', () => resolve({ projectRoot, command: fixmlCommand }));
+    child.once('spawn', () => resolve({ projectRoot, command }));
     child.once('error', reject);
   });
 
   child.stdout.on('data', (chunk) => {
-    if (fixmlProcess !== child) return;
-    fixmlBuffer = Buffer.concat([fixmlBuffer, chunk]);
+    if (lspServerProcesses.get(serverId) !== child) return;
+    let buffer = Buffer.concat([lspServerBuffers.get(serverId) || Buffer.alloc(0), chunk]);
 
     while (true) {
-      const headerEnd = fixmlBuffer.indexOf('\r\n\r\n');
+      const headerEnd = buffer.indexOf('\r\n\r\n');
       if (headerEnd < 0) break;
-
-      const header = fixmlBuffer.subarray(0, headerEnd).toString('ascii');
+      const header = buffer.subarray(0, headerEnd).toString('ascii');
       const lengthMatch = header.match(/Content-Length:\s*(\d+)/i);
       if (!lengthMatch) {
-        fixmlBuffer = fixmlBuffer.subarray(headerEnd + 4);
+        buffer = buffer.subarray(headerEnd + 4);
         continue;
       }
 
       const bodyLength = Number(lengthMatch[1]);
       const bodyStart = headerEnd + 4;
-      if (fixmlBuffer.length < bodyStart + bodyLength) break;
+      if (buffer.length < bodyStart + bodyLength) break;
 
-      const body = fixmlBuffer.subarray(bodyStart, bodyStart + bodyLength).toString('utf8');
-      fixmlBuffer = fixmlBuffer.subarray(bodyStart + bodyLength);
-
+      const body = buffer.subarray(bodyStart, bodyStart + bodyLength).toString('utf8');
+      buffer = buffer.subarray(bodyStart + bodyLength);
       try {
-        sendToRenderer(event, 'fixml:message', JSON.parse(body));
+        sendToRenderer(event, `${serverId}:message`, JSON.parse(body));
       } catch (error) {
-        console.error('Invalid FIXML message:', error);
+        console.error(`Invalid ${serverId} LSP message:`, error);
       }
     }
+
+    lspServerBuffers.set(serverId, buffer);
   });
 
   child.stderr.on('data', (chunk) => {
-    if (fixmlProcess !== child) return;
-    sendToRenderer(event, 'fixml:stderr', chunk.toString());
+    if (lspServerProcesses.get(serverId) === child) {
+      sendToRenderer(event, `${serverId}:stderr`, chunk.toString());
+    }
   });
   child.on('error', (error) => {
-    if (fixmlProcess !== child) return;
-    sendToRenderer(event, 'fixml:error', error.message);
+    if (lspServerProcesses.get(serverId) === child) {
+      sendToRenderer(event, `${serverId}:error`, error.message);
+    }
   });
   child.on('exit', () => {
-    if (fixmlProcess !== child) return;
-    sendToRenderer(event, 'fixml:exit');
-    fixmlProcess = null;
-    fixmlBuffer = Buffer.alloc(0);
+    if (lspServerProcesses.get(serverId) !== child) return;
+    sendToRenderer(event, `${serverId}:exit`);
+    lspServerProcesses.delete(serverId);
+    lspServerBuffers.delete(serverId);
   });
 
   return processStarted;
@@ -655,6 +608,89 @@ ipcMain.handle('file:read', async (_event, filePath) => ({
 
 ipcMain.handle('app:workspacePath', () => process.cwd());
 
+ipcMain.handle('terminal:start', async (event, directoryPath) => {
+  if (typeof directoryPath !== 'string' || !directoryPath.trim()) {
+    throw new TypeError('A workspace directory is required to open a terminal.');
+  }
+
+  const workingDirectory = path.resolve(directoryPath);
+  if (!(await fs.promises.stat(workingDirectory)).isDirectory()) {
+    throw new Error(`Terminal working directory is not a directory: ${workingDirectory}`);
+  }
+
+  const command = process.platform === 'win32'
+    ? process.env.ComSpec || 'cmd.exe'
+    : process.env.SHELL || (process.platform === 'darwin' ? '/bin/zsh' : '/bin/sh');
+  const args = process.platform === 'win32' ? ['/Q'] : ['-i'];
+
+  while (terminalProcess) await stopTerminal();
+  if (isQuitting) throw new Error('The application is quitting.');
+  const child = spawn(command, args, {
+    cwd: workingDirectory,
+    detached: process.platform !== 'win32',
+    env: process.env,
+    stdio: ['pipe', 'pipe', 'pipe'],
+    windowsHide: true
+  });
+  terminalProcess = child;
+  terminalSender = event.sender;
+
+  child.stdout.on('data', (chunk) => {
+    if (terminalProcess === child && !terminalStopping && !terminalSender.isDestroyed()) {
+      terminalSender.send('terminal:output', chunk.toString());
+    }
+  });
+  child.stderr.on('data', (chunk) => {
+    if (terminalProcess === child && !terminalStopping && !terminalSender.isDestroyed()) {
+      terminalSender.send('terminal:output', chunk.toString());
+    }
+  });
+  child.stdin.on('error', (error) => recoverTerminal(child, error));
+  child.once('exit', (code, signal) => {
+    if (terminalProcess !== child || terminalStopping) return;
+    if (terminalSender && !terminalSender.isDestroyed()) {
+      terminalSender.send('terminal:exit', { code, signal });
+    }
+    void stopTerminal();
+  });
+  return new Promise((resolve, reject) => {
+    let started = false;
+    child.once('spawn', () => {
+      started = true;
+      resolve({ workingDirectory, command });
+    });
+    child.on('error', (error) => {
+      if (!started) {
+        if (terminalProcess === child) {
+          terminalProcess = null;
+          terminalSender = null;
+        }
+        reject(error);
+      } else {
+        recoverTerminal(child, error);
+      }
+    });
+  });
+});
+
+ipcMain.handle('terminal:write', (_event, input) => {
+  if (typeof input !== 'string') throw new TypeError('Terminal input must be a string.');
+  if (!terminalProcess || terminalStopping || terminalProcess.stdin.destroyed) {
+    throw new Error('The terminal process is not running.');
+  }
+  const child = terminalProcess;
+  return new Promise((resolve, reject) => {
+    child.stdin.write(`${input}${process.platform === 'win32' ? '\r\n' : '\n'}`, (error) => {
+      if (error) {
+        recoverTerminal(child, error);
+        reject(error);
+      } else {
+        resolve();
+      }
+    });
+  });
+});
+
 // File Save Handler
 ipcMain.handle('file:save', async (event, { filePath, content }) => {
   let targetPath = filePath;
@@ -683,27 +719,33 @@ ipcMain.on('clangd:stop', stopClangd);
 ipcMain.handle('pyright:start', (event, rootPath) => startPyright(event, rootPath));
 ipcMain.on('pyright:message', (_event, message) => sendToPyright(message));
 ipcMain.on('pyright:stop', stopPyright);
-ipcMain.handle('fixson:start', (event, rootPath) => startFixson(event, rootPath));
-ipcMain.on('fixson:message', (_event, message) => sendToFixson(message));
-ipcMain.on('fixson:stop', stopFixson);
-ipcMain.handle('fixml:start', (event, rootPath) => startFixml(event, rootPath));
-ipcMain.on('fixml:message', (_event, message) => sendToFixml(message));
-ipcMain.on('fixml:stop', stopFixml);
+registerLspServer('fixson', 'FIXSON-LSP');
+registerLspServer('fixml', 'FIXML-LSP');
+registerLspServer('satisscript', 'SATISSCRIPT-LSP');
 
 ipcMain.handle('app:exit', async () => {
   isQuitting = true;
-  await Promise.all([gracefulStopClangd(), gracefulStopPyright(), gracefulStopFixson(), gracefulStopFixml()]);
+  await Promise.all([
+    gracefulStopClangd(),
+    gracefulStopPyright(),
+    stopTerminal(),
+    ...[...lspServers.keys()].map(gracefulStopLspServer)
+  ]);
   app.quit();
 });
 app.on('before-quit', (event) => {
   if (isQuitting) return;
   isQuitting = true;
   event.preventDefault();
-  Promise.all([gracefulStopClangd(), gracefulStopPyright(), gracefulStopFixson(), gracefulStopFixml()]).finally(() => app.quit());
+  Promise.all([
+    gracefulStopClangd(),
+    gracefulStopPyright(),
+    stopTerminal(),
+    ...[...lspServers.keys()].map(gracefulStopLspServer)
+  ]).finally(() => app.quit());
 });
 app.on('will-quit', () => {
   stopClangd();
   stopPyright();
-  stopFixson();
-  stopFixml();
+  for (const serverId of lspServers.keys()) stopLspServer(serverId);
 });
