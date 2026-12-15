@@ -58,6 +58,7 @@ jobs:
         run: |
           npm --prefix packages/FIXSON-LSP ci
           npm --prefix packages/FIXML-LSP ci
+          npm --prefix packages/SATISSCRIPT-LSP ci
 
       - name: Install TypeScript compiler
         run: npm install -g typescript
@@ -117,6 +118,7 @@ jobs:
         run: |
           npm --prefix packages/FIXSON-LSP ci
           npm --prefix packages/FIXML-LSP ci
+          npm --prefix packages/SATISSCRIPT-LSP ci
 
       - name: Run production build
         run: npm run build

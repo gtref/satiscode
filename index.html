@@ -1131,12 +1131,16 @@
       if (!directoryPath) {
         currentDirectory = null;
         await window.api.setGitWorkspace(null);
-        await window.api.setNodeWorkspace(null);
+        if (typeof window.api?.setNodeWorkspace === 'function') {
+          await window.api.setNodeWorkspace(null);
+        }
         return;
       }
       currentDirectory = directoryPath;
       await window.api.setGitWorkspace(directoryPath);
-      await window.api.setNodeWorkspace(directoryPath);
+      if (typeof window.api?.setNodeWorkspace === 'function') {
+        await window.api.setNodeWorkspace(directoryPath);
+      }
       const treeRoot = document.getElementById('tree-root');
       treeRoot.innerHTML = '';
 
@@ -1641,7 +1645,9 @@
       if (window.appSettings?.node) {
         document.getElementById('node-sidebar-btn').hidden = false;
         document.getElementById('npm-sidebar-btn').hidden = false;
-        window.api.setNodeWorkspace(currentDirectory);
+        if (typeof window.api?.setNodeWorkspace === 'function') {
+          window.api.setNodeWorkspace(currentDirectory);
+        }
       }
 
       document.getElementById('source-language-btn').addEventListener('click', () => {

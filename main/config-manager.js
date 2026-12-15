@@ -18,9 +18,7 @@ function readNodeConfig(configPaths = []) {
   for (const configPath of configPaths) {
     if (!configPath) continue;
     try {
-      if (fs.existsSync(configPath) && fs.statSync(configPath).isFile()) {
-        return parseNodeConfig(fs.readFileSync(configPath, 'utf8'));
-      }
+      return parseNodeConfig(fs.readFileSync(configPath, 'utf8'));
     } catch {
       // Try next config location.
     }
@@ -51,17 +49,15 @@ async function inspectNodeWorkspace(workspacePath, options = {}) {
 
   const pkgPath = path.join(cwd, 'package.json');
   try {
-    if (fs.existsSync(pkgPath) && fs.statSync(pkgPath).isFile()) {
-      const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
-      packageName = typeof pkg.name === 'string' ? pkg.name : null;
-      if (pkg.scripts && typeof pkg.scripts === 'object') {
-        scripts = Object.entries(pkg.scripts).map(([name, command]) => ({ name, command: String(command) }));
-      }
-      const allDeps = { ...(pkg.dependencies || {}), ...(pkg.devDependencies || {}) };
-      dependencies = Object.entries(allDeps).map(([name, version]) => ({ name, version: String(version) }));
+    const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+    packageName = typeof pkg.name === 'string' ? pkg.name : null;
+    if (pkg.scripts && typeof pkg.scripts === 'object') {
+      scripts = Object.entries(pkg.scripts).map(([name, command]) => ({ name, command: String(command) }));
     }
+    const allDeps = { ...(pkg.dependencies || {}), ...(pkg.devDependencies || {}) };
+    dependencies = Object.entries(allDeps).map(([name, version]) => ({ name, version: String(version) }));
   } catch {
-    // Ignore malformed workspace package.json.
+    // Ignore missing or malformed workspace package.json.
   }
 
   return {
