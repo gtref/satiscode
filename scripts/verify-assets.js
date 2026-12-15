@@ -22,6 +22,7 @@ function verifyBuildAssets() {
   console.log('Verifying compiled LSP language server distributions...');
   verifyFile('packages/FIXSON-LSP/dist/server.js', 10000);
   verifyFile('packages/FIXML-LSP/dist/server.js', 10000);
+  verifyFile('packages/SATISSCRIPT-LSP/dist/server.js', 10000);
 
   console.log('Verifying Web IDE shared assets synchronization...');
   buildWebIdeShared();
