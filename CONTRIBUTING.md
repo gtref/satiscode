@@ -36,6 +36,12 @@ npm run build
 npm start
 ```
 
+### Adding an LSP server
+
+The editor uses a shared LSP process bridge and renderer registration API for
+packaged LSP servers. Follow the [Language Server API guide](docs/LANGUAGE_SERVERS.md)
+to register a server, its Monaco language providers, and its packaged resources.
+
 ---
 
 ## Pre-Commit Hooks
