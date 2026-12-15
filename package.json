@@ -1,16 +1,16 @@
 {
   "name": "satiscode",
   "version": "2.5.0",
-  "description": "A lightweight C/C++, Python, JSON, and XML editor powered by Monaco, clangd, Pyright, FIXSON, and FIXML.",
+  "description": "A lightweight code editor powered by Monaco, clangd, Pyright, FIXSON, FIXML, and SatisScript LSP.",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "build": "npm --prefix packages/FIXSON-LSP install && npm --prefix packages/FIXSON-LSP run build && npm --prefix packages/FIXML-LSP install && npm --prefix packages/FIXML-LSP run build",
+    "build": "npm --prefix packages/FIXSON-LSP install && npm --prefix packages/FIXSON-LSP run build && npm --prefix packages/FIXML-LSP install && npm --prefix packages/FIXML-LSP run build && npm --prefix packages/SATISSCRIPT-LSP install && npm --prefix packages/SATISSCRIPT-LSP run build",
     "dist:win": "npm run build && electron-builder --win nsis",
     "test": "npm run test:all",
     "test:all": "npm run build && node --test",
     "lint": "eslint .",
-    "typecheck": "npm --prefix packages/FIXSON-LSP run typecheck && npm --prefix packages/FIXML-LSP run typecheck",
+    "typecheck": "npm --prefix packages/FIXSON-LSP run typecheck && npm --prefix packages/FIXML-LSP run typecheck && npm --prefix packages/SATISSCRIPT-LSP run typecheck",
     "verify-assets": "node scripts/verify-assets.js",
     "depcheck": "node scripts/check-dependencies.js"
   },
@@ -22,6 +22,7 @@
     "fixson",
     "json",
     "fixml",
+    "satisscript",
     "xml",
     "c",
     "cpp",
@@ -95,6 +96,10 @@
         "to": "FIXML-LSP/dist"
       },
       {
+        "from": "packages/SATISSCRIPT-LSP/dist",
+        "to": "SATISSCRIPT-LSP/dist"
+      },
+      {
         "from": "help",
         "to": "help"
       }
@@ -105,6 +110,10 @@
         {
           "from": "bin",
           "to": "bin"
+        },
+        {
+          "from": "packages/SATISSCRIPT-LSP/dist",
+          "to": "SATISSCRIPT-LSP/dist"
         }
       ]
     },

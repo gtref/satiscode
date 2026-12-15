@@ -75,6 +75,7 @@
         <button class="source-language-option" data-source-language="typescript"><span class="language-badge">TS</span><span data-i18n="sourceTypeScript">TypeScript</span></button>
         <button class="source-language-option" data-source-language="json"><span class="language-badge">{ }</span><span data-i18n="sourceJson">JSON</span></button>
         <button class="source-language-option" data-source-language="xml"><span class="language-badge">&lt;/&gt;</span><span data-i18n="sourceXml">XML</span></button>
+        <button class="source-language-option" data-source-language="satisscript"><span class="language-badge">SS</span><span data-i18n="sourceSatisScript">SatisScript</span></button>
         <button class="source-language-option" data-source-language="plaintext"><span class="language-badge">Aa</span><span data-i18n="sourcePlainText">Plain Text</span></button>
         <button class="source-language-option" data-source-language="python"><span class="language-badge">Py</span><span data-i18n="sourcePython">Python</span></button>
         <button class="source-language-option" data-source-language="markdown"><span class="language-badge">MD</span><span data-i18n="sourceMarkdown">MarkDown</span></button>
@@ -123,13 +124,25 @@
       </div>
       <div id="editor"></div>
       <div id="markdown-preview" hidden></div>
-      <section id="problems-panel" aria-label="Problems" data-i18n-aria="problems">
-        <div id="problems-resizer" title="Resize Problems panel" data-i18n-title="resizeProblems"></div>
-        <div id="problems-header">
-          <span id="problems-title" data-i18n="problems">Problems</span>
-          <span id="problems-count">0</span>
+      <section id="bottom-panel" aria-label="Editor panels" data-i18n-aria="editorPanels">
+        <div id="bottom-panel-resizer" title="Resize bottom panel" data-i18n-title="resizeBottomPanel"></div>
+        <div id="bottom-panel-header" role="tablist" aria-label="Editor panels" data-i18n-aria="editorPanels">
+          <button id="problems-tab" class="bottom-panel-tab" type="button" role="tab" aria-selected="true" aria-controls="problems-content">
+            <span data-i18n="problems">Problems</span>
+            <span id="problems-count">0</span>
+          </button>
+          <button id="terminal-tab" class="bottom-panel-tab" type="button" role="tab" aria-selected="false" aria-controls="terminal-content" data-i18n="terminal">Terminal</button>
         </div>
-        <div id="problems-list"><div id="no-problems" data-i18n="noProblems">No problems detected.</div></div>
+        <div id="problems-content" class="bottom-panel-content" role="tabpanel" aria-labelledby="problems-tab">
+          <div id="problems-list"><div id="no-problems" data-i18n="noProblems">No problems detected.</div></div>
+        </div>
+        <div id="terminal-content" class="bottom-panel-content" role="tabpanel" aria-labelledby="terminal-tab" hidden>
+          <pre id="terminal-output" aria-live="polite"></pre>
+          <form id="terminal-form" aria-label="Terminal command" data-i18n-aria="terminalCommand">
+            <span class="terminal-prompt" aria-hidden="true">&gt;</span>
+            <input id="terminal-input" type="text" autocomplete="off" spellcheck="false" disabled placeholder="Type a command and press Enter" data-i18n-placeholder="terminalInput">
+          </form>
+        </div>
       </section>
     </div>
   </div>
@@ -273,7 +286,10 @@
       let clangdStarted = false;
       let pyrightStarted = false;
       let fixsonStarted = false;
+      let fixsonReady = false;
+      let fixsonGeneration = 0;
       let fixmlStarted = false;
+      const registeredLspServers = new Map();
       let currentDirectory = null;
       let manualLanguage = null;
       let currentDocumentUri = null;
@@ -283,6 +299,7 @@
         ['.js', 'javascript'], ['.jsx', 'javascript'], ['.mjs', 'javascript'], ['.cjs', 'javascript'],
         ['.ts', 'typescript'], ['.tsx', 'typescript'], ['.json', 'json'], ['.jsonc', 'json'],
         ['.xml', 'xml'], ['.xsd', 'xml'], ['.xsl', 'xml'], ['.xslt', 'xml'], ['.svg', 'xml'], ['.plist', 'xml'],
+        ['.ss', 'satisscript'],
         ['.py', 'python'], ['.md', 'markdown'], ['.markdown', 'markdown'],
         ['.toml', 'toml'],
         ['.db', 'sql'], ['.sqlite', 'sql'], ['.sqlite3', 'sql'], ['.sql', 'sql']
@@ -292,11 +309,12 @@
           newFile: 'New', openFile: 'Open', openFolder: 'Open Folder', saveFile: 'Save', saveAs: 'Save As', gitBlame: '⑂ Blame',
           showGitBlame: 'Show Git blame for the active file', find: 'Find', exit: 'Exit', explorer: 'Explorer', sourceControl: 'Source Control',
           sourceLanguage: 'Select source language', sourceAuto: 'Auto', sourceC: 'C', sourceCpp: 'C++', sourceCss: 'CSS',
-          sourceJavaScript: 'JavaScript', sourceHtml: 'HTML', sourceTypeScript: 'TypeScript', sourceJson: 'JSON', sourceXml: 'XML', sourcePlainText: 'Plain Text', sourcePython: 'Python', sourceMarkdown: 'Markdown',
+          sourceJavaScript: 'JavaScript', sourceHtml: 'HTML', sourceTypeScript: 'TypeScript', sourceJson: 'JSON', sourceXml: 'XML', sourceSatisScript: 'SatisScript', sourcePlainText: 'Plain Text', sourcePython: 'Python', sourceMarkdown: 'Markdown',
           sourceToml: 'TOML', sourceSql: 'SQL',
           interfaceTheme: 'Interface theme', darkTheme: 'Dark Theme', lightTheme: 'Light Theme', highContrastTheme: 'High Contrast',
-          changeLanguage: 'Change interface language', sidebarViews: 'Sidebar views', gitControls: 'Git controls', problems: 'Problems',
-          resizeProblems: 'Resize Problems panel', resizeSidebar: 'Resize sidebar', noProblems: 'No problems detected', treePrompt: 'Open a file to browse its folder',
+          changeLanguage: 'Change interface language', sidebarViews: 'Sidebar views', gitControls: 'Git controls', editorPanels: 'Editor panels', problems: 'Problems',
+          terminal: 'Terminal', terminalCommand: 'Terminal command', terminalInput: 'Type a command and press Enter',
+          resizeBottomPanel: 'Resize bottom panel', resizeSidebar: 'Resize sidebar', noProblems: 'No problems detected', treePrompt: 'Open a file to browse its folder',
           findInFile: 'Find in file', findPlaceholder: 'Find...', previousMatch: 'Previous match', nextMatch: 'Next match', close: 'Close',
           markdownViewMode: 'Markdown view mode', markdownPreview: 'Preview', markdownEdit: 'Edit',
           gitBlameTitle: 'Git Blame', noBlameData: 'No blame data.', welcome: 'Welcome to Satiscode', namePrompt: 'What should we call you?', yourName: 'Your name',
@@ -306,17 +324,19 @@
           pyrightReady: 'pyright: ready', pyrightStarting: 'pyright: starting', pyrightUnavailable: 'pyright: unavailable',
           fixsonReady: 'fixson: ready', fixsonStarting: 'fixson: starting', fixsonUnavailable: 'fixson: unavailable',
           fixmlReady: 'fixml: ready', fixmlStarting: 'fixml: starting', fixmlUnavailable: 'fixml: unavailable',
+          satisscriptReady: 'SatisScript: ready', satisscriptStarting: 'SatisScript: starting', satisscriptUnavailable: 'SatisScript: unavailable',
           operational: 'satiscode: Operational', starting: 'satiscode: Starting', error: 'satiscode: Error', offline: 'satiscode: Offline'
         },
         es: {
           newFile: 'Nuevo', openFile: 'Abrir archivo', openFolder: 'Abrir carpeta', saveFile: 'Guardar', saveAs: 'Guardar como', gitBlame: '⑂ Anotaciones',
           showGitBlame: 'Mostrar las anotaciones Git del archivo activo', find: 'Buscar', exit: 'Salir', explorer: 'Explorador', sourceControl: 'Control de código fuente',
           sourceLanguage: 'Seleccionar lenguaje del archivo', sourceAuto: 'Automático', sourceC: 'C', sourceCpp: 'C++', sourceCss: 'CSS',
-          sourceJavaScript: 'JavaScript', sourceHtml: 'HTML', sourceTypeScript: 'TypeScript', sourceJson: 'JSON', sourceXml: 'XML', sourcePlainText: 'Texto sin formato', sourcePython: 'Python', sourceMarkdown: 'Markdown',
+          sourceJavaScript: 'JavaScript', sourceHtml: 'HTML', sourceTypeScript: 'TypeScript', sourceJson: 'JSON', sourceXml: 'XML', sourceSatisScript: 'SatisScript', sourcePlainText: 'Texto sin formato', sourcePython: 'Python', sourceMarkdown: 'Markdown',
           sourceToml: 'TOML', sourceSql: 'SQL',
           interfaceTheme: 'Tema de la interfaz', darkTheme: 'Tema oscuro', lightTheme: 'Tema claro', highContrastTheme: 'Alto contraste',
-          changeLanguage: 'Cambiar el idioma de la interfaz', sidebarViews: 'Vistas de la barra lateral', gitControls: 'Controles de Git', problems: 'Problemas',
-          resizeProblems: 'Cambiar el tamaño del panel de problemas', resizeSidebar: 'Cambiar el tamaño de la barra lateral', noProblems: 'No se detectaron problemas', treePrompt: 'Abre un archivo para explorar su carpeta',
+          changeLanguage: 'Cambiar el idioma de la interfaz', sidebarViews: 'Vistas de la barra lateral', gitControls: 'Controles de Git', editorPanels: 'Paneles del editor', problems: 'Problemas',
+          terminal: 'Terminal', terminalCommand: 'Comando de terminal', terminalInput: 'Escribe un comando y pulsa Intro',
+          resizeBottomPanel: 'Cambiar el tamaño del panel inferior', resizeSidebar: 'Cambiar el tamaño de la barra lateral', noProblems: 'No se detectaron problemas', treePrompt: 'Abre un archivo para explorar su carpeta',
           findInFile: 'Buscar en el archivo', findPlaceholder: 'Buscar...', previousMatch: 'Coincidencia anterior', nextMatch: 'Siguiente coincidencia', close: 'Cerrar',
           markdownViewMode: 'Modo de vista de Markdown', markdownPreview: 'Vista previa', markdownEdit: 'Editar',
           gitBlameTitle: 'Anotaciones de Git', noBlameData: 'No hay datos de anotaciones.', welcome: 'Te damos la bienvenida a Satiscode', namePrompt: '¿Cómo te llamamos?', yourName: 'Tu nombre',
@@ -326,6 +346,7 @@
           pyrightReady: 'pyright: listo', pyrightStarting: 'pyright: iniciando', pyrightUnavailable: 'pyright: no disponible',
           fixsonReady: 'fixson: listo', fixsonStarting: 'fixson: iniciando', fixsonUnavailable: 'fixson: no disponible',
           fixmlReady: 'fixml: listo', fixmlStarting: 'fixml: iniciando', fixmlUnavailable: 'fixml: no disponible',
+          satisscriptReady: 'SatisScript: listo', satisscriptStarting: 'SatisScript: iniciando', satisscriptUnavailable: 'SatisScript: no disponible',
           operational: 'satiscode: operativo', starting: 'satiscode: iniciando', error: 'satiscode: error', offline: 'satiscode: desconectado'
         }
       };
@@ -348,6 +369,7 @@
       const isActivePythonLanguage = () => activeLanguage(currentFilePath) === 'python';
       const isActiveJsonLanguage = () => activeLanguage(currentFilePath) === 'json' && extensionForPath(currentFilePath || '') !== '.jsonc';
       const isActiveXmlLanguage = () => activeLanguage(currentFilePath) === 'xml';
+      const isActiveSatisScriptLanguage = () => activeLanguage(currentFilePath) === 'satisscript';
       const pathToUri = (filePath) => {
         const normalized = filePath.replace(/\\/g, '/');
         return encodeURI(`file://${normalized.startsWith('/') ? '' : '/'}${normalized}`);
@@ -410,6 +432,9 @@
           monaco.editor.setModelMarkers(window.editor.getModel(), 'pyright', []);
           monaco.editor.setModelMarkers(window.editor.getModel(), 'fixson', []);
           monaco.editor.setModelMarkers(window.editor.getModel(), 'fixml', []);
+          for (const server of registeredLspServers.values()) {
+            monaco.editor.setModelMarkers(window.editor.getModel(), server.id, []);
+          }
         }
       }
 
@@ -439,6 +464,273 @@
         status.textContent = message;
       }
 
+      function registerLspServer(configuration) {
+        if (!configuration?.id || !/^[a-z][a-z0-9-]*$/.test(configuration.id) ||
+            registeredLspServers.has(configuration.id) ||
+            typeof configuration.languageId !== 'string' ||
+            !Array.isArray(configuration.extensions) ||
+            typeof configuration.matches !== 'function' ||
+            !configuration.status || !configuration.capabilities) {
+          throw new Error(`Invalid or duplicate LSP server id: ${configuration?.id}`);
+        }
+        const server = {
+          ...configuration,
+          started: false,
+          ready: false,
+          generation: 0,
+          requestId: 0,
+          pendingRequests: new Map()
+        };
+        registeredLspServers.set(server.id, server);
+        for (const extension of server.extensions || []) {
+          languageByExtension.set(extension, server.languageId);
+        }
+
+        window.api.onLanguageServerMessage(server.id, (message) => {
+          if (message.id !== undefined && server.pendingRequests.has(message.id)) {
+            const request = server.pendingRequests.get(message.id);
+            server.pendingRequests.delete(message.id);
+            clearTimeout(request.timeout);
+            if (message.error) request.reject(new Error(message.error.message || `${server.name} request failed`));
+            else request.resolve(message.result);
+          }
+          if (message.method !== 'textDocument/publishDiagnostics') return;
+          if (!server.ready || !server.matches()) return;
+          const diagnosticUri = message.params?.uri;
+          if (currentDocumentUri && diagnosticUri &&
+              normalizeDocumentUri(diagnosticUri) !== normalizeDocumentUri(currentDocumentUri)) return;
+          currentProblems = (message.params?.diagnostics || []).map((diagnostic) => ({
+            ...rangeToMonaco(diagnostic.range),
+            message: diagnostic.message,
+            severity: diagnostic.severity === 1 ? monaco.MarkerSeverity.Error :
+              diagnostic.severity === 2 ? monaco.MarkerSeverity.Warning : monaco.MarkerSeverity.Info,
+            source: server.id
+          }));
+          if (window.editor) {
+            monaco.editor.setModelMarkers(window.editor.getModel(), server.id, currentProblems);
+            renderProblems();
+          }
+        });
+        window.api.onLanguageServerError(server.id, (message) => {
+          server.started = false;
+          server.ready = false;
+          server.generation++;
+          window.api.stopLanguageServer(server.id);
+          rejectLspRequests(server, new Error(message));
+          console.warn(`${server.name} is unavailable: ${message}`);
+          if (server.matches()) setEditorStatus(server.status.unavailable);
+        });
+        window.api.onLanguageServerStderr(server.id, (message) => console.warn(`${server.name}: ${message.trim()}`));
+        window.api.onLanguageServerExit(server.id, () => {
+          if (!server.started) return;
+          server.started = false;
+          server.ready = false;
+          server.generation++;
+          rejectLspRequests(server, new Error(`${server.name} exited before completing its requests.`));
+          console.warn(`${server.name} exited unexpectedly.`);
+          if (server.matches()) setEditorStatus(server.status.unavailable);
+        });
+        return server;
+      }
+
+      function rejectLspRequests(server, error) {
+        server.pendingRequests.forEach((request) => {
+          clearTimeout(request.timeout);
+          request.reject(error);
+        });
+        server.pendingRequests.clear();
+      }
+
+      function sendLspRequest(server, method, params) {
+        const id = ++server.requestId;
+        return new Promise((resolve, reject) => {
+          const timeout = setTimeout(() => {
+            server.pendingRequests.delete(id);
+            reject(new Error(`${server.name} request timed out: ${method}`));
+          }, 15000);
+          server.pendingRequests.set(id, { resolve, reject, timeout });
+          window.api.sendLanguageServerMessage(server.id, { jsonrpc: '2.0', id, method, params });
+        });
+      }
+
+      function sendLspNotification(server, method, params) {
+        window.api.sendLanguageServerMessage(server.id, { jsonrpc: '2.0', method, params });
+      }
+
+      function activeLspServer() {
+        return [...registeredLspServers.values()].find((server) => server.matches());
+      }
+
+      function openLspDocument(server) {
+        if (!server.ready || !currentDocumentUri) return;
+        sendLspNotification(server, 'textDocument/didOpen', {
+          textDocument: {
+            uri: currentDocumentUri,
+            languageId: server.languageId,
+            version: documentVersion,
+            text: window.editor.getValue()
+          }
+        });
+        setEditorStatus(server.status.ready);
+      }
+
+      async function startLspServer(server) {
+        if (!server.matches()) return;
+        currentDocumentUri ||= window.editor.getModel().uri.toString();
+        if (server.started) {
+          if (server.ready) openLspDocument(server);
+          return;
+        }
+
+        server.started = true;
+        server.ready = false;
+        const generation = ++server.generation;
+        setEditorStatus(server.status.starting);
+        try {
+          const workspacePath = currentDirectory || await window.api.getWorkspacePath();
+          if (!server.started || server.generation !== generation) return;
+          const lastSeparator = Math.max(
+            (currentFilePath || '').lastIndexOf('\\'),
+            (currentFilePath || '').lastIndexOf('/')
+          );
+          const rootPath = currentFilePath && lastSeparator >= 0
+            ? currentFilePath.slice(0, lastSeparator)
+            : workspacePath;
+          await window.api.startLanguageServer(server.id, rootPath || undefined);
+          if (!server.started || server.generation !== generation) return;
+          await sendLspRequest(server, 'initialize', {
+            processId: null,
+            rootUri: pathToUri(rootPath),
+            capabilities: {
+              textDocument: {
+                synchronization: { didSave: true },
+                completion: { completionItem: { snippetSupport: true } },
+                hover: { contentFormat: ['markdown', 'plaintext'] },
+                definition: {}
+              }
+            }
+          });
+          if (!server.started || server.generation !== generation) return;
+          sendLspNotification(server, 'initialized', {});
+          server.ready = true;
+          openLspDocument(server);
+        } catch (error) {
+          if (server.generation !== generation) return;
+          server.started = false;
+          server.ready = false;
+          window.api.stopLanguageServer(server.id);
+          rejectLspRequests(server, error);
+          console.warn(`${server.name} is unavailable: ${error.message || error}`);
+          if (server.matches()) setEditorStatus(server.status.unavailable);
+        }
+      }
+
+      function stopLspServer(server, documentUri = currentDocumentUri) {
+        if (!server.started) return;
+        if (server.ready && documentUri) {
+          sendLspNotification(server, 'textDocument/didClose', { textDocument: { uri: documentUri } });
+        }
+        server.started = false;
+        server.ready = false;
+        server.generation++;
+        window.api.stopLanguageServer(server.id);
+        rejectLspRequests(server, new Error(`${server.name} was stopped.`));
+      }
+
+      function stopRegisteredLspServers() {
+        for (const server of registeredLspServers.values()) stopLspServer(server);
+      }
+
+      function registerLspProviders(server) {
+        if (server.capabilities.completion) {
+          const { CompletionItemKind } = monaco.languages;
+          // LSP and Monaco assign different numbers to these completion kinds.
+          const completionKinds = new Map([
+            [3, CompletionItemKind.Function],
+            [6, CompletionItemKind.Variable],
+            [14, CompletionItemKind.Keyword],
+            [15, CompletionItemKind.Snippet]
+          ]);
+          monaco.languages.registerCompletionItemProvider(server.languageId, {
+            triggerCharacters: server.completionTriggerCharacters || [],
+            provideCompletionItems: async (_model, position) => {
+              if (!server.ready || !server.matches() || !currentDocumentUri) return { suggestions: [] };
+              const result = await sendLspRequest(server, 'textDocument/completion', {
+                textDocument: { uri: currentDocumentUri },
+                position: positionToLsp(position)
+              });
+              const items = result && (result.items || result) || [];
+              return {
+                suggestions: items.map((item) => ({
+                  label: item.label,
+                  kind: completionKinds.get(item.kind) ?? CompletionItemKind.Text,
+                  insertText: item.insertText || item.label,
+                  insertTextRules: item.insertTextFormat === 2
+                    ? monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet
+                    : undefined,
+                  detail: item.detail,
+                  documentation: typeof item.documentation === 'string'
+                    ? item.documentation
+                    : item.documentation?.value
+                }))
+              };
+            }
+          });
+        }
+        if (server.capabilities.hover) {
+          monaco.languages.registerHoverProvider(server.languageId, {
+            provideHover: async (_model, position) => {
+              if (!server.ready || !server.matches() || !currentDocumentUri) return null;
+              const result = await sendLspRequest(server, 'textDocument/hover', {
+                textDocument: { uri: currentDocumentUri },
+                position: positionToLsp(position)
+              });
+              if (!result?.contents) return null;
+              const contents = Array.isArray(result.contents) ? result.contents : [result.contents];
+              return {
+                contents: contents.map((item) => ({ value: typeof item === 'string' ? item : item.value || '' })),
+                range: result.range && rangeToMonaco(result.range)
+              };
+            }
+          });
+        }
+        if (server.capabilities.definition) {
+          monaco.languages.registerDefinitionProvider(server.languageId, {
+            provideDefinition: async (_model, position) => {
+              if (!server.ready || !server.matches() || !currentDocumentUri) return [];
+              const requestedUri = currentDocumentUri;
+              const result = await sendLspRequest(server, 'textDocument/definition', {
+                textDocument: { uri: requestedUri },
+                position: positionToLsp(position)
+              });
+              const locations = Array.isArray(result) ? result : result ? [result] : [];
+              return locations.map((location) => {
+                const targetUri = location.targetUri || location.uri;
+                return {
+                  uri: targetUri === requestedUri ? _model.uri : monaco.Uri.parse(targetUri),
+                  range: rangeToMonaco(location.targetSelectionRange || location.targetRange || location.range)
+                };
+              });
+            }
+          });
+        }
+      }
+
+      const satisScriptLsp = registerLspServer({
+        id: 'satisscript',
+        name: 'SatisScript',
+        languageId: 'satisscript',
+        extensions: ['.ss'],
+        matches: isActiveSatisScriptLanguage,
+        status: {
+          starting: 'satisscriptStarting',
+          ready: 'satisscriptReady',
+          unavailable: 'satisscriptUnavailable'
+        },
+        completionTriggerCharacters: ['$', '{'],
+        capabilities: { completion: true, hover: true, definition: true }
+      });
+
       function applyInterfaceLanguage(language) {
         const labels = translations[language] || translations.en;
         const activeLanguage = translations[language] ? language : 'en';
@@ -451,6 +743,9 @@
         });
         document.querySelectorAll('[data-i18n-title]').forEach((element) => {
           element.title = labels[element.dataset.i18nTitle] || element.title;
+        });
+        document.querySelectorAll('[data-i18n-placeholder]').forEach((element) => {
+          element.placeholder = labels[element.dataset.i18nPlaceholder] || element.placeholder;
         });
         const languageButton = document.getElementById('language-button');
         languageButton.setAttribute('aria-label', labels.changeLanguage);
@@ -476,8 +771,8 @@
       function updateSourceLanguageLabel() {
         const language = activeLanguage(currentFilePath);
         const labels = translations[window.appSettings?.language] || translations.en;
-        const languageLabels = { auto: labels.sourceAuto, c: labels.sourceC, cpp: labels.sourceCpp, css: labels.sourceCss, javascript: labels.sourceJavaScript, html: labels.sourceHtml, typescript: labels.sourceTypeScript, json: labels.sourceJson, xml: labels.sourceXml, python: labels.sourcePython, plaintext: labels.sourcePlainText, markdown: labels.sourceMarkdown, toml: labels.sourceToml || 'TOML', sql: labels.sourceSql || 'SQL' };
-        const icons = { auto: '◇', c: 'C', cpp: 'C++', css: '#', javascript: 'JS', html: '<>', typescript: 'TS', json: '{}', xml: '</>', python: 'Py', plaintext: 'Aa', markdown: 'MD', toml: 'TOML', sql: 'SQL' };
+        const languageLabels = { auto: labels.sourceAuto, c: labels.sourceC, cpp: labels.sourceCpp, css: labels.sourceCss, javascript: labels.sourceJavaScript, html: labels.sourceHtml, typescript: labels.sourceTypeScript, json: labels.sourceJson, xml: labels.sourceXml, satisscript: labels.sourceSatisScript, python: labels.sourcePython, plaintext: labels.sourcePlainText, markdown: labels.sourceMarkdown, toml: labels.sourceToml || 'TOML', sql: labels.sourceSql || 'SQL' };
+        const icons = { auto: '◇', c: 'C', cpp: 'C++', css: '#', javascript: 'JS', html: '<>', typescript: 'TS', json: '{}', xml: '</>', satisscript: 'SS', python: 'Py', plaintext: 'Aa', markdown: 'MD', toml: 'TOML', sql: 'SQL' };
         document.getElementById('source-language-label').textContent = languageLabels[language] || languageLabels.auto;
         document.querySelector('#source-language-btn .language-badge').textContent = icons[language] || icons.auto;
       }
@@ -497,12 +792,14 @@
           if (currentDocumentUri) sendFixsonNotification('textDocument/didClose', { textDocument: { uri: currentDocumentUri } });
           window.api.stopFixson();
           fixsonStarted = false;
+          fixsonReady = false;
         }
         if (fixmlStarted) {
           if (currentDocumentUri) sendFixmlNotification('textDocument/didClose', { textDocument: { uri: currentDocumentUri } });
           window.api.stopFixml();
           fixmlStarted = false;
         }
+        stopRegisteredLspServers();
       }
 
       function applySourceLanguage(language) {
@@ -528,6 +825,11 @@
           stopLanguageServers();
           clearProblems();
           startFixmlServer();
+        } else if (activeLspServer()) {
+          const server = activeLspServer();
+          stopLanguageServers();
+          clearProblems();
+          startLspServer(server);
         } else {
           stopLanguageServers();
           clearProblems();
@@ -612,6 +914,9 @@
         if (fixmlStarted) {
           sendFixmlNotification('textDocument/didClose', { textDocument: { uri: previousDocumentUri } });
         }
+        for (const server of registeredLspServers.values()) {
+          if (server.ready) sendLspNotification(server, 'textDocument/didClose', { textDocument: { uri: previousDocumentUri } });
+        }
       }
 
       if (tab) {
@@ -621,6 +926,7 @@
         window.editor.setModel(tab.model);
         updateMarkdownDisplay(tab);
         updateSourceLanguageLabel();
+        if (!isActiveSatisScriptLanguage()) stopRegisteredLspServers();
 
         if (isActiveCppLanguage()) {
           if (pyrightStarted) {
@@ -630,6 +936,7 @@
           if (fixsonStarted) {
             window.api.stopFixson();
             fixsonStarted = false;
+            fixsonReady = false;
           }
           if (fixmlStarted) {
             window.api.stopFixml();
@@ -660,6 +967,7 @@
           if (fixsonStarted) {
             window.api.stopFixson();
             fixsonStarted = false;
+            fixsonReady = false;
           }
           if (fixmlStarted) {
             window.api.stopFixml();
@@ -695,7 +1003,7 @@
             window.api.stopFixml();
             fixmlStarted = false;
           }
-          if (fixsonStarted && currentDocumentUri) {
+          if (fixsonReady && currentDocumentUri) {
             sendFixsonNotification('textDocument/didOpen', {
               textDocument: {
                 uri: currentDocumentUri,
@@ -705,11 +1013,7 @@
               }
             });
             setEditorStatus('fixsonReady');
-          } else {
-            if (fixsonStarted) {
-              window.api.stopFixson();
-              fixsonStarted = false;
-            }
+          } else if (!fixsonStarted || fixsonReady) {
             startFixsonServer();
           }
         } else if (isActiveXmlLanguage()) {
@@ -724,6 +1028,7 @@
           if (fixsonStarted) {
             window.api.stopFixson();
             fixsonStarted = false;
+            fixsonReady = false;
           }
           if (fixmlStarted && currentDocumentUri) {
             sendFixmlNotification('textDocument/didOpen', {
@@ -742,6 +1047,26 @@
             }
             startFixmlServer();
           }
+        } else if (activeLspServer()) {
+          const server = activeLspServer();
+          if (clangdStarted) {
+            window.api.stopClangd();
+            clangdStarted = false;
+          }
+          if (pyrightStarted) {
+            window.api.stopPyright();
+            pyrightStarted = false;
+          }
+          if (fixsonStarted) {
+            window.api.stopFixson();
+            fixsonStarted = false;
+            fixsonReady = false;
+          }
+          if (fixmlStarted) {
+            window.api.stopFixml();
+            fixmlStarted = false;
+          }
+          startLspServer(server);
         } else {
           stopLanguageServers();
           clearProblems();
@@ -1032,23 +1357,34 @@
         if (!isActiveJsonLanguage()) return;
         if (fixsonStarted) window.api.stopFixson();
         fixsonStarted = true;
+        fixsonReady = false;
+        const generation = ++fixsonGeneration;
+        const isCurrent = () => fixsonStarted && generation === fixsonGeneration;
         setEditorStatus('fixsonStarting');
-        const workspacePath = currentDirectory || await window.api.getWorkspacePath();
-        const rootPath = currentFilePath ? currentFilePath.substring(0, Math.max(currentFilePath.lastIndexOf('\\'), currentFilePath.lastIndexOf('/'))) : workspacePath;
-        currentDocumentUri = currentDocumentUri || virtualDocumentUri(workspacePath, 'json');
-        console.info(`Starting FIXSON for ${currentDocumentUri}`);
-        window.api.startFixson(rootPath || undefined).then(() => sendFixsonRequest('initialize', {
-          processId: null,
-          rootUri: pathToUri(rootPath),
-          capabilities: {
-            textDocument: {
-              synchronization: { didSave: true },
-              completion: { completionItem: { snippetSupport: true } },
-              hover: { contentFormat: ['markdown', 'plaintext'] }
+        try {
+          const workspacePath = currentDirectory || await window.api.getWorkspacePath();
+          if (!isCurrent()) return;
+          const lastSeparator = Math.max((currentFilePath || '').lastIndexOf('\\'), (currentFilePath || '').lastIndexOf('/'));
+          const rootPath = currentFilePath ? currentFilePath.substring(0, lastSeparator) : workspacePath;
+          currentDocumentUri ||= virtualDocumentUri(workspacePath, 'json');
+          console.info(`Starting FIXSON for ${currentDocumentUri}`);
+          await window.api.startFixson(rootPath || undefined);
+          if (!isCurrent()) return;
+          await sendFixsonRequest('initialize', {
+            processId: null,
+            rootUri: pathToUri(rootPath),
+            capabilities: {
+              textDocument: {
+                synchronization: { didSave: true },
+                completion: { completionItem: { snippetSupport: true } },
+                hover: { contentFormat: ['markdown', 'plaintext'] }
+              }
             }
-          }
-        })).then(() => {
+          });
+          if (!isCurrent()) return;
           sendFixsonNotification('initialized', {});
+          fixsonReady = true;
+          currentDocumentUri ||= virtualDocumentUri(workspacePath, 'json');
           sendFixsonNotification('textDocument/didOpen', {
             textDocument: {
               uri: currentDocumentUri,
@@ -1058,11 +1394,13 @@
             }
           });
           setEditorStatus('fixsonReady');
-        }).catch((error) => {
+        } catch (error) {
+          if (!isCurrent()) return;
           fixsonStarted = false;
+          fixsonReady = false;
           console.warn(`FIXSON is unavailable. JSON editing will continue without language services: ${error.message || error}`);
           setEditorStatus('fixsonUnavailable');
-        });
+        }
       }
 
       async function startFixmlServer() {
@@ -1107,11 +1445,43 @@
         if (isActivePythonLanguage()) return startPyrightServer();
         if (isActiveJsonLanguage()) return startFixsonServer();
         if (isActiveXmlLanguage()) return startFixmlServer();
+        const server = activeLspServer();
+        if (server) return startLspServer(server);
       }
 
     require(['vs/editor/editor.main'], function() {
       const MONACO_THEME_MAP = { dark: 'vs-dark', light: 'vs' };
       const savedThemeId = window.appSettings?.theme || 'dark';
+
+      monaco.languages.register({ id: 'satisscript', extensions: ['.ss'] });
+      monaco.languages.setMonarchTokensProvider('satisscript', {
+        tokenizer: {
+          root: [
+            [/#.*$/, 'comment'],
+            [/f"(?:[^"\\]|\\.)*"/, 'string'],
+            [/f'(?:[^'\\]|\\.)*'/, 'string'],
+            [/"(?:[^"\\]|\\.)*"/, 'string'],
+            [/'(?:[^'\\]|\\.)*'/, 'string'],
+            [/\b(?:let|const|if|else|for|print)\b/, 'keyword'],
+            [/\b(?:true|false)\b/, 'constant'],
+            [/\d+(?:\.\d+)?/, 'number'],
+            [/[A-Za-z_]\w*/, 'identifier'],
+            [/[{}()]/, '@brackets'],
+            [/[+\-*\/=<>$]/, 'operator']
+          ]
+        }
+      });
+      monaco.languages.setLanguageConfiguration('satisscript', {
+        comments: { lineComment: '#' },
+        brackets: [['{', '}'], ['(', ')']],
+        autoClosingPairs: [
+          { open: '(', close: ')' },
+          { open: '{', close: '}' },
+          { open: '"', close: '"' },
+          { open: "'", close: "'" }
+        ]
+      });
+      registerLspProviders(satisScriptLsp);
 
       window.editor = monaco.editor.create(document.getElementById('editor'), {
         value: '// Start typing CMM code or JS here...\n',
@@ -1205,6 +1575,7 @@
       });
       window.api.onFixsonError((message) => {
         fixsonStarted = false;
+        fixsonReady = false;
         fixsonPendingRequests.forEach((request) => request.reject(new Error(message)));
         fixsonPendingRequests.clear();
         console.warn(`FIXSON is unavailable. JSON editing will continue without language services: ${message}`);
@@ -1213,6 +1584,7 @@
       window.api.onFixsonStderr((message) => console.warn(`FIXSON: ${message.trim()}`));
       window.api.onFixsonExit(() => {
         fixsonStarted = false;
+        fixsonReady = false;
         const error = new Error('FIXSON exited before completing its requests.');
         fixsonPendingRequests.forEach((request) => request.reject(error));
         fixsonPendingRequests.clear();
@@ -1424,7 +1796,9 @@
         }
 
         if (!currentDocumentUri) return;
-        if (!clangdStarted && !pyrightStarted && !fixsonStarted && !fixmlStarted) return;
+        const activeServer = activeLspServer();
+        if (!clangdStarted && !pyrightStarted && !fixsonStarted && !fixmlStarted &&
+            !(activeServer && activeServer.started)) return;
         if (changeTimeout) clearTimeout(changeTimeout);
         changeTimeout = setTimeout(() => {
           documentVersion++;
@@ -1440,6 +1814,8 @@
             sendFixsonNotification('textDocument/didChange', payload);
           } else if (fixmlStarted && isActiveXmlLanguage()) {
             sendFixmlNotification('textDocument/didChange', payload);
+          } else if (activeServer?.ready && activeServer.matches()) {
+            sendLspNotification(activeServer, 'textDocument/didChange', payload);
           }
         }, 150);
       });
@@ -1471,6 +1847,7 @@
           monaco.editor.setModelLanguage(tab.model, languageForPath(savedPath));
           updateMarkdownDisplay(tab);
           updateSourceLanguageLabel();
+          if (!isActiveSatisScriptLanguage()) stopRegisteredLspServers();
           if (isActiveCppLanguage()) {
             if (pyrightStarted) {
               if (previousDocumentUri) sendPyrightNotification('textDocument/didClose', { textDocument: { uri: previousDocumentUri } });
@@ -1481,6 +1858,7 @@
               if (previousDocumentUri) sendFixsonNotification('textDocument/didClose', { textDocument: { uri: previousDocumentUri } });
               window.api.stopFixson();
               fixsonStarted = false;
+              fixsonReady = false;
             }
             if (fixmlStarted) {
               if (previousDocumentUri) sendFixmlNotification('textDocument/didClose', { textDocument: { uri: previousDocumentUri } });
@@ -1502,6 +1880,7 @@
               if (previousDocumentUri) sendFixsonNotification('textDocument/didClose', { textDocument: { uri: previousDocumentUri } });
               window.api.stopFixson();
               fixsonStarted = false;
+              fixsonReady = false;
             }
             if (fixmlStarted) {
               if (previousDocumentUri) sendFixmlNotification('textDocument/didClose', { textDocument: { uri: previousDocumentUri } });
@@ -1531,7 +1910,7 @@
             }
             if (!fixsonStarted) {
               startFixsonServer();
-            } else if (previousDocumentUri !== currentDocumentUri) {
+            } else if (fixsonReady && previousDocumentUri !== currentDocumentUri) {
               if (previousDocumentUri) {
                 sendFixsonNotification('textDocument/didClose', { textDocument: { uri: previousDocumentUri } });
               }
@@ -1543,7 +1922,7 @@
                   text: tab.model.getValue()
                 }
               });
-            } else {
+            } else if (fixsonReady) {
               sendFixsonNotification('textDocument/didSave', { textDocument: { uri: currentDocumentUri } });
             }
           } else if (isActiveXmlLanguage()) {
@@ -1561,6 +1940,7 @@
               if (previousDocumentUri) sendFixsonNotification('textDocument/didClose', { textDocument: { uri: previousDocumentUri } });
               window.api.stopFixson();
               fixsonStarted = false;
+              fixsonReady = false;
             }
             if (!fixmlStarted) {
               startFixmlServer();
@@ -1578,6 +1958,39 @@
               });
             } else {
               sendFixmlNotification('textDocument/didSave', { textDocument: { uri: currentDocumentUri } });
+            }
+          } else if (activeLspServer()) {
+            const server = activeLspServer();
+            if (clangdStarted) {
+              if (previousDocumentUri) sendClangdNotification('textDocument/didClose', { textDocument: { uri: previousDocumentUri } });
+              window.api.stopClangd();
+              clangdStarted = false;
+            }
+            if (pyrightStarted) {
+              if (previousDocumentUri) sendPyrightNotification('textDocument/didClose', { textDocument: { uri: previousDocumentUri } });
+              window.api.stopPyright();
+              pyrightStarted = false;
+            }
+            if (fixsonStarted) {
+              if (previousDocumentUri) sendFixsonNotification('textDocument/didClose', { textDocument: { uri: previousDocumentUri } });
+              window.api.stopFixson();
+              fixsonStarted = false;
+              fixsonReady = false;
+            }
+            if (fixmlStarted) {
+              if (previousDocumentUri) sendFixmlNotification('textDocument/didClose', { textDocument: { uri: previousDocumentUri } });
+              window.api.stopFixml();
+              fixmlStarted = false;
+            }
+            if (!server.started) {
+              startLspServer(server);
+            } else if (server.ready && previousDocumentUri !== currentDocumentUri) {
+              if (previousDocumentUri) {
+                sendLspNotification(server, 'textDocument/didClose', { textDocument: { uri: previousDocumentUri } });
+              }
+              openLspDocument(server);
+            } else if (server.ready) {
+              sendLspNotification(server, 'textDocument/didSave', { textDocument: { uri: currentDocumentUri } });
             }
           } else {
             stopLanguageServers();
@@ -1655,16 +2068,87 @@
         });
       })
 
-      function toggleProblemsPanel() {
-        const panel = document.getElementById('problems-panel');
-        const isHidden = window.getComputedStyle(panel).display === 'none';
+      let terminalStarted = false;
+      let terminalStartPromise = null;
+      const terminalOutput = document.getElementById('terminal-output');
+      const terminalInput = document.getElementById('terminal-input');
 
-        panel.style.display = isHidden ? 'flex' : 'none';
-
-        requestAnimationFrame(() => {
-          if (window.editor) window.editor.layout();
-        });
+      function appendTerminalOutput(text) {
+        terminalOutput.textContent += text;
+        if (terminalOutput.textContent.length > 100000) {
+          terminalOutput.textContent = terminalOutput.textContent.slice(-100000);
+        }
+        terminalOutput.scrollTop = terminalOutput.scrollHeight;
       }
+
+      window.api.onTerminalOutput((output) => appendTerminalOutput(output));
+      window.api.onTerminalError((message) => {
+        terminalStarted = false;
+        terminalInput.disabled = true;
+        appendTerminalOutput(`\r\nTerminal error: ${message}\r\n`);
+      });
+      window.api.onTerminalExit(({ code, signal }) => {
+        terminalStarted = false;
+        terminalInput.disabled = true;
+        appendTerminalOutput(`\r\n[Terminal exited${code === null ? `: ${signal || 'unknown'}` : ` with code ${code}`}]\r\n`);
+      });
+
+      async function ensureTerminalStarted() {
+        if (terminalStarted) {
+          terminalInput.focus();
+          return;
+        }
+        if (terminalStartPromise) return terminalStartPromise;
+
+        terminalStartPromise = (async () => {
+          try {
+            const workingDirectory = currentDirectory || await window.api.getWorkspacePath();
+            await window.api.startTerminal(workingDirectory);
+            terminalStarted = true;
+            terminalInput.disabled = false;
+            terminalInput.focus();
+          } catch (error) {
+            console.error('Unable to start the integrated terminal:', error);
+            appendTerminalOutput(`\r\nUnable to start the terminal: ${error.message}\r\n`);
+          } finally {
+            terminalStartPromise = null;
+          }
+        })();
+        return terminalStartPromise;
+      }
+
+      function selectBottomPanelTab(selectedTab) {
+        document.querySelectorAll('.bottom-panel-tab').forEach((tab) => {
+          const isSelected = tab.dataset.panelTab === selectedTab;
+          tab.setAttribute('aria-selected', String(isSelected));
+        });
+        document.querySelectorAll('.bottom-panel-content').forEach((content) => {
+          content.hidden = content.id !== `${selectedTab}-content`;
+        });
+        if (selectedTab === 'terminal') void ensureTerminalStarted();
+        requestAnimationFrame(() => window.editor?.layout());
+      }
+
+      document.getElementById('problems-tab').dataset.panelTab = 'problems';
+      document.getElementById('terminal-tab').dataset.panelTab = 'terminal';
+      document.querySelectorAll('.bottom-panel-tab').forEach((tab) => {
+        tab.addEventListener('click', () => selectBottomPanelTab(tab.dataset.panelTab));
+      });
+
+      document.getElementById('terminal-form').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const command = terminalInput.value;
+        if (!command.trim() || !terminalStarted) return;
+
+        appendTerminalOutput(`> ${command}\r\n`);
+        terminalInput.value = '';
+        try {
+          await window.api.writeTerminal(command);
+        } catch (error) {
+          console.error('Unable to send input to the integrated terminal:', error);
+          appendTerminalOutput(`Terminal input error: ${error.message}\r\n`);
+        }
+      });
 
       // Open/Close Find Dialog
       let findMatches = [];
@@ -1800,24 +2284,7 @@
         }
       }, true);
 
-      window.addEventListener('keydown', (event) => {
-        if (!event.ctrlKey || event.altKey) return;
-
-        const isPeriod = event.code === 'Period' || event.key === '.' || event.keyCode === 190;
-        if (!isPeriod) return;
-
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        toggleProblemsPanel();
-      }, true);
-
-      // Register Ctrl+. with Monaco as well so it works while the editor owns focus.
-      window.editor.addCommand(
-        monaco.KeyMod.CtrlCmd | monaco.KeyCode.Period,
-        () => toggleProblemsPanel()
-      );
-
-      let resizingProblems = false;
+      let resizingBottomPanel = false;
       let resizingSidebar = false;
       const sidebarResizer = document.getElementById('sidebar-resizer');
       const savedSidebarWidth = localStorage.getItem('satiscode-sidebar-width');
@@ -1836,8 +2303,8 @@
         });
       }
 
-      document.getElementById('problems-resizer').addEventListener('mousedown', () => {
-        resizingProblems = true;
+      document.getElementById('bottom-panel-resizer').addEventListener('mousedown', () => {
+        resizingBottomPanel = true;
         document.body.style.cursor = 'ns-resize';
         document.body.style.userSelect = 'none';
       });
@@ -1850,10 +2317,10 @@
           const newWidth = Math.max(minWidth, Math.min(event.clientX - leftOffset, maxWidth));
           document.documentElement.style.setProperty('--sidebar-width', `${newWidth}px`);
         }
-        if (resizingProblems) {
+        if (resizingBottomPanel) {
           const workspaceBottom = document.getElementById('workspace').getBoundingClientRect().bottom;
-          const height = Math.max(80, Math.min(workspaceBottom - event.clientY, window.innerHeight - 120));
-          document.getElementById('problems-panel').style.height = `${height}px`;
+          const height = Math.max(120, Math.min(workspaceBottom - event.clientY, window.innerHeight - 120));
+          document.getElementById('bottom-panel').style.height = `${height}px`;
         }
       });
       window.addEventListener('mouseup', () => {
@@ -1868,8 +2335,8 @@
           }
           window.editor.layout();
         }
-        if (resizingProblems) {
-          resizingProblems = false;
+        if (resizingBottomPanel) {
+          resizingBottomPanel = false;
           document.body.style.cursor = '';
           document.body.style.userSelect = '';
           window.editor.layout();

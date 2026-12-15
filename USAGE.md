@@ -27,8 +27,6 @@ A practical user guide for the Satiscode desktop editor on Windows. For develope
 | **Save File** | `Ctrl+S` | `Save` | Writes changes in the active buffer to disk. |
 | **Save As** | `Ctrl+Shift+S` | `Save As` | Saves the active document under a new filename/path. |
 | **Find in File** | `Ctrl+F` | `Find` | Opens the in-editor search bar with regex/match controls. |
-| **Toggle Problems**| `Ctrl+.` | `Problems` | Displays compiler errors, warnings, and LSP diagnostics. |
-
 ### Tab Management
 - **Multiple Tabs:** Click the **`+`** button in the tab bar or press `Ctrl+N` to open additional documents.
 - **Unsaved Changes Indicator:** An indicator dot appears on tabs containing unsaved modifications.
@@ -44,6 +42,7 @@ Satiscode automatically detects file types by extension and starts the appropria
 | :--- | :--- | :--- | :--- |
 | **C / C++** | `.c`, `.cc`, `.cpp`, `.cxx`, `.h`, `.hh`, `.hpp`, `.hxx` | `clangd` (LLVM) | Full diagnostics, autocomplete, hover tooltips, go-to-definition |
 | **Python** | `.py` | `pyright` (Microsoft) | Type inference, completions, diagnostics, symbol hover |
+| **SatisScript** | `.ss` | `SatisScript-LSP` | Syntax diagnostics, completions, hover, go-to-definition |
 | **JSON** | `.json` | `@ronna/fixson-lsp` | Syntax diagnostics, key completions, hover schema |
 | **JSON with Comments** | `.jsonc` | Monaco Built-in | Syntax highlighting and bracket matching |
 | **TOML** | `.toml` | Monarch Engine | Syntax highlighting, table headers, key-value and multiline string parsing |
@@ -57,7 +56,9 @@ Satiscode automatically detects file types by extension and starts the appropria
 If automatic detection does not match your preference, click the **Language** selector in the top toolbar to choose any supported language manually, or select **Auto** to return to extension-based detection.
 
 ### Problems Panel
-Press `Ctrl+.` to toggle the **Problems** panel at the bottom of the editor. Diagnostics reported by `clangd`, `pyright`, `fixson`, and `fixml` appear in real time. Clicking any diagnostic jumps directly to the line and column in the active file.
+The persistent bottom panel has **Problems** and **Terminal** tabs. Diagnostics reported by `clangd`, `pyright`, `fixson`, `fixml`, and `SatisScript-LSP` appear under Problems; clicking a diagnostic jumps to its location. Select **Terminal** to use the integrated shell in the current workspace. Enter a command in the input at the bottom and press Enter to run it.
+
+**Terminal status: unfinished.** Basic commands work, but this is not yet a full terminal emulator; interactive programs and TTY-dependent behavior may not work.
 
 ---
 
