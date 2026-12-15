@@ -44,7 +44,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "depcheck": "^1.4.7",
-    "electron": "^45.4.1",
+    "electron": "^45.7.0",
     "electron-builder": "^26.18.0",
     "eslint": "^10.17.0",
     "globals": "^17.14.0"
