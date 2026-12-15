@@ -427,16 +427,17 @@ body {
    PROBLEMS PANEL
    ========================================================================== */
 
-#problems-panel {
+#bottom-panel {
   display: flex;
   flex-direction: column;
   height: 160px;
+  min-height: 120px;
   background-color: var(--vscode-bg);
   border-top: 1px solid var(--vscode-border);
   position: relative;
 }
 
-#problems-resizer {
+#bottom-panel-resizer {
   height: 4px;
   width: 100%;
   cursor: ns-resize;
@@ -446,21 +447,44 @@ body {
   z-index: 10;
 }
 
-#problems-resizer:hover {
+#bottom-panel-resizer:hover {
   background-color: var(--vscode-focus-border);
 }
 
-#problems-header {
+#bottom-panel-header {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 12px;
+  gap: 0;
   background-color: var(--vscode-sidebar-bg);
   border-bottom: 1px solid var(--vscode-border);
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.5px;
   font-weight: bold;
+}
+
+.bottom-panel-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px 7px;
+  color: var(--vscode-text-muted);
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  font: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+}
+
+.bottom-panel-tab[aria-selected="true"] {
+  color: var(--vscode-text-active);
+  border-bottom-color: var(--vscode-focus-border);
+}
+
+.bottom-panel-tab:hover {
+  color: var(--vscode-text-active);
 }
 
 #problems-count {
@@ -471,11 +495,66 @@ body {
   padding: 1px 6px;
 }
 
+#problems-content,
+#terminal-content {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+.bottom-panel-content[hidden] {
+  display: none;
+}
+
 #problems-list {
   flex: 1;
   overflow-y: auto;
   font-family: var(--font-mono);
   font-size: 12px;
+}
+
+#terminal-output {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 8px 12px;
+  overflow: auto;
+  color: var(--vscode-text-main);
+  background: var(--vscode-bg);
+  font: 12px/1.5 var(--font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+#terminal-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 4px 12px;
+  border-top: 1px solid var(--vscode-border);
+}
+
+.terminal-prompt {
+  color: var(--vscode-focus-border);
+  font-family: var(--font-mono);
+}
+
+#terminal-input {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 0;
+  color: var(--vscode-text-main);
+  background: transparent;
+  border: 0;
+  outline: none;
+  font: 12px var(--font-mono);
+}
+
+#terminal-input::placeholder {
+  color: var(--vscode-text-muted);
 }
 
 #no-problems {
