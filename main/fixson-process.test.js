@@ -93,8 +93,8 @@ test('current FIXSON exit clears process and buffer and ignores subsequent event
   await started;
   child.stdout.emit('data', Buffer.from('Content-Length: 100\r\n\r\n{'));
   child.emit('exit', 0);
-  assert.equal(vm.runInContext('fixsonProcess', harness.context), null);
-  assert.equal(vm.runInContext('fixsonBuffer.length', harness.context), 0);
+  assert.equal(vm.runInContext("lspServerProcesses.has('fixson')", harness.context), false);
+  assert.equal(vm.runInContext("lspServerBuffers.has('fixson')", harness.context), false);
 
   child.stdout.emit('data', frame({ id: 1, result: 'late' }));
   child.stderr.emit('data', Buffer.from('late stderr'));
@@ -103,7 +103,7 @@ test('current FIXSON exit clears process and buffer and ignores subsequent event
   harness.send({ method: 'initialized' });
   assert.deepEqual(harness.messages, [['fixson:exit']]);
   assert.equal(child.writes.length, 0);
-  assert.equal(vm.runInContext('fixsonBuffer.length', harness.context), 0);
+  assert.equal(vm.runInContext("lspServerBuffers.has('fixson')", harness.context), false);
 });
 
 test('a superseded spawn failure rejects only its own startup request', async () => {
