@@ -51,14 +51,12 @@ function collectPythonEnvVars(workspacePath, envDir, processEnv = process.env) {
 
   const dotEnvPath = path.join(workspacePath, '.env');
   try {
-    if (fs.existsSync(dotEnvPath) && fs.statSync(dotEnvPath).isFile()) {
-      for (const entry of parseDotEnv(fs.readFileSync(dotEnvPath, 'utf8'))) {
-        vars.push(entry);
-        seen.add(entry.key);
-      }
+    for (const entry of parseDotEnv(fs.readFileSync(dotEnvPath, 'utf8'))) {
+      vars.push(entry);
+      seen.add(entry.key);
     }
   } catch {
-    // Ignore unreadable .env files.
+    // Ignore missing or unreadable .env files.
   }
 
   if (envDir && !seen.has('VIRTUAL_ENV')) {
