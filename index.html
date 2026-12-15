@@ -1817,7 +1817,7 @@
           monaco.editor.setModelLanguage(tab.model, languageForPath(savedPath));
           updateMarkdownDisplay(tab);
           updateSourceLanguageLabel();
-          if (!isActiveSatisScriptLanguage()) stopRegisteredLspServers(previousDocumentUri);
+          if (!isActiveSatisScriptLanguage()) stopRegisteredLspServers();
           if (isActiveCppLanguage()) {
             if (pyrightStarted) {
               if (previousDocumentUri) sendPyrightNotification('textDocument/didClose', { textDocument: { uri: previousDocumentUri } });
