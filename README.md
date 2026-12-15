@@ -4,8 +4,8 @@
 
 # Satiscode
 
-**A lightweight, high-performance desktop code editor for C/C++, Python, JSON, XML, and Web languages.**  
-*Powered by Electron, Monaco Editor, clangd, Pyright, FIXSON, and FIXML.*
+**A lightweight, high-performance desktop code editor for C/C++, Python, SatisScript, JSON, XML, and Web languages.**
+*Powered by Electron, Monaco Editor, clangd, Pyright, and dedicated language servers.*
 
 [![CI](https://github.com/gtref/satiscode/actions/workflows/ci.yml/badge.svg)](https://github.com/gtref/satiscode/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/gtref/satiscode/actions/workflows/codeql.yml/badge.svg)](https://github.com/gtref/satiscode/actions/workflows/codeql.yml)
@@ -22,10 +22,10 @@
 
 ## Overview
 
-Satiscode combines the power of Microsoft's **Monaco Editor** with deep, dedicated **Language Server Protocol (LSP)** integrations for native C/C++, Python, JSON, and XML development—without the heavy memory footprint and overhead of full IDEs.
+Satiscode combines the power of Microsoft's **Monaco Editor** with dedicated **Language Server Protocol (LSP)** integrations for C/C++, Python, SatisScript, JSON, and XML development—without the heavy memory footprint and overhead of full IDEs.
 
 > [!TIP]
-> Try the latest web preview: [Join the beta](https://livepreview.usecartouche.com/satiscorp/)  
+> Try the latest web preview: [Join the beta](https://livepreview.usecartouche.com/satiscorp/)
 > Check [NEWS.md](NEWS.md) for daily development logs and ongoing task tracking.
 
 ---
@@ -35,13 +35,14 @@ Satiscode combines the power of Microsoft's **Monaco Editor** with deep, dedicat
 ### Language Intelligence (LSP)
 - **C / C++:** Full `clangd` integration providing real-time compiler diagnostics, semantic autocomplete, symbol hover details, and go-to-definition.
 - **Python:** Microsoft `pyright` type-checking, code completion, signature help, and diagnostics.
+- **SatisScript:** `@ronna/satisscript-lsp` syntax diagnostics, completions, hover information, and go-to-definition for `.ss` files.
 - **JSON:** Dedicated `@ronna/fixson-lsp` engine for strict syntax validation and schema hover.
 - **XML:** Dedicated `@ronna/fixml-lsp` engine for XML well-formedness diagnostics, element completion, and tag inspection.
 - **Web Standards:** Native Monaco syntax parsing and highlight for HTML, CSS, SCSS, JavaScript, TypeScript, and JSX/TSX.
 
 ### Editor & Workflow Experience
 - **Interactive Markdown Mode:** Seamless live toggle between rendered HTML preview and raw Markdown editing.
-- **Integrated Problems Panel:** VS Code-style collapsible diagnostics drawer (`Ctrl+.`) with clickable error navigation.
+- **Problems and Terminal Panel:** A persistent, resizable bottom panel with Problems and integrated Terminal tabs. The Terminal is unfinished; it currently supports basic commands, not full interactive terminal behavior.
 - **Built-in Git Version Control:** Sidebar integration for tracking file status, staging, committing, pushing, pulling, and inline Git blame.
 - **File & Workspace Tree:** Fast, resizable directory Explorer with automatic folder root resolution.
 - **Tabbed Interface:** Multi-buffer tab manager with unsaved change detection and protection.
@@ -56,6 +57,7 @@ Satiscode combines the power of Microsoft's **Monaco Editor** with deep, dedicat
 | :--- | :--- | :--- | :--- |
 | **C / C++** | `.c`, `.cc`, `.cpp`, `.cxx`, `.h`, `.hh`, `.hpp`, `.hxx` | `clangd` | Diagnostics, Autocomplete, Hover, Go-to-Definition |
 | **Python** | `.py` | `pyright` | Diagnostics, Completion, Hover, Go-to-Definition |
+| **SatisScript** | `.ss` | `SatisScript-LSP` | Syntax Diagnostics, Completion, Hover, Go-to-Definition |
 | **JSON** | `.json` | `FIXSON-LSP` | Syntax Diagnostics, Autocomplete, Hover |
 | **JSONC** | `.jsonc` | Monaco Built-in | Syntax Highlight, Bracket Matching |
 | **TOML** | `.toml` | Monarch Engine | Syntax Highlight, Key-Value and Table Formatting |
@@ -98,7 +100,7 @@ npm start
 ```
 
 > [!WARNING]
-> In raw source checkouts, C/C++ diagnostics require `clangd.exe` located in `bin/` (or on your system PATH), and Python diagnostics require `pyright` in `PythonLSP/`. `npm run build` compiles the internal FIXSON and FIXML language server packages.
+> In raw source checkouts, C/C++ diagnostics require `clangd.exe` located in `bin/` (or on your system PATH), and Python diagnostics require `pyright` in `PythonLSP/`. `npm run build` compiles the internal FIXSON, FIXML, and SatisScript language server packages.
 
 ### 4. Build the Windows Installer
 ```powershell
@@ -118,8 +120,6 @@ The resulting executable installer is generated in `dist/`.
 | `Ctrl+S` | Save active file |
 | `Ctrl+Shift+S` | Save active file as new file |
 | `Ctrl+F` | Find in file |
-| `Ctrl+.` | Toggle Problems panel |
-
 ---
 
 ## Project Structure
@@ -131,12 +131,13 @@ satiscode/
 ├── index.html               # Monaco editor layout, toolbar, Explorer & Problems drawer
 ├── packages/
 │   ├── FIXSON-LSP/          # JSON Language Server TypeScript source & build
-│   └── FIXML-LSP/           # XML Language Server TypeScript source & build
+│   ├── FIXML-LSP/           # XML Language Server TypeScript source & build
+│   └── SATISSCRIPT-LSP/     # SatisScript Language Server TypeScript source & build
 ├── UI/                      # Modular UI components (git sidebar, tab manager, markdown)
 ├── styles/                  # Application stylesheets
 ├── themes/                  # Theme definitions (dark, light, high-contrast)
 ├── icons/                   # File-type and UI icon definitions
-└── docs/                    # Web IDE implementation and documentation assets
+└── docs/                    # Web IDE implementation and documentation
 ```
 
 ---
@@ -185,9 +186,9 @@ npm run depcheck
 
 [![Repography logo](https://images.repography.com/logo.svg)](https://repography.com)
 
-[![Timeline graph](https://images.repography.com/166409166/gtref/satiscode/recent-activity/WJhcF1eUCd2tNOMMgJ4MczIjznf4cP5aFriV19j3t8M/8yZyspekiq7tNPgadxNln3ZK6CBAm-4nsXQ3aPOOJOA_timeline.svg)](https://github.com/gtref/satiscode/commits)  
-[![Issue status graph](https://images.repography.com/166409166/gtref/satiscode/recent-activity/WJhcF1eUCd2tNOMMgJ4MczIjznf4cP5aFriV19j3t8M/8yZyspekiq7tNPgadxNln3ZK6CBAm-4nsXQ3aPOOJOA_issues.svg)](https://github.com/gtref/satiscode/issues)  
-[![Pull request status graph](https://images.repography.com/166409166/gtref/satiscode/recent-activity/WJhcF1eUCd2tNOMMgJ4MczIjznf4cP5aFriV19j3t8M/8yZyspekiq7tNPgadxNln3ZK6CBAm-4nsXQ3aPOOJOA_prs.svg)](https://github.com/gtref/satiscode/pulls)  
+[![Timeline graph](https://images.repography.com/166409166/gtref/satiscode/recent-activity/WJhcF1eUCd2tNOMMgJ4MczIjznf4cP5aFriV19j3t8M/8yZyspekiq7tNPgadxNln3ZK6CBAm-4nsXQ3aPOOJOA_timeline.svg)](https://github.com/gtref/satiscode/commits)
+[![Issue status graph](https://images.repography.com/166409166/gtref/satiscode/recent-activity/WJhcF1eUCd2tNOMMgJ4MczIjznf4cP5aFriV19j3t8M/8yZyspekiq7tNPgadxNln3ZK6CBAm-4nsXQ3aPOOJOA_issues.svg)](https://github.com/gtref/satiscode/issues)
+[![Pull request status graph](https://images.repography.com/166409166/gtref/satiscode/recent-activity/WJhcF1eUCd2tNOMMgJ4MczIjznf4cP5aFriV19j3t8M/8yZyspekiq7tNPgadxNln3ZK6CBAm-4nsXQ3aPOOJOA_prs.svg)](https://github.com/gtref/satiscode/pulls)
 [![Trending topics](https://images.repography.com/166409166/gtref/satiscode/recent-activity/WJhcF1eUCd2tNOMMgJ4MczIjznf4cP5aFriV19j3t8M/8yZyspekiq7tNPgadxNln3ZK6CBAm-4nsXQ3aPOOJOA_words.svg)](https://github.com/gtref/satiscode/commits)
 
 </div>
@@ -208,6 +209,9 @@ The internal Language Server Protocol implementations are also published on npm:
 | :--- | :--- | :--- |
 | **@ronna/fixson-lsp** | [![npm](https://img.shields.io/npm/v/%40ronna%2Ffixson-lsp?style=flat-square)](https://www.npmjs.com/package/@ronna/fixson-lsp) | [FIXSON-LSP Guide](packages/FIXSON-LSP/README.md) |
 | **@ronna/fixml-lsp** | [![npm](https://img.shields.io/npm/v/%40ronna%2Ffixml-lsp?style=flat-square)](https://www.npmjs.com/package/@ronna/fixml-lsp) | [FIXML-LSP Guide](packages/FIXML-LSP/README.md) |
+| **@ronna/satisscript-lsp** | SatisScript LSP package | [SatisScript-LSP Guide](packages/SATISSCRIPT-LSP/README.md) |
+
+For adding or updating editor LSP integrations, see the [Language Server API guide](docs/LANGUAGE_SERVERS.md).
 
 ---
 

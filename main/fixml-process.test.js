@@ -43,8 +43,8 @@ function createHarness() {
     handlers,
     messages,
     context,
-    start: () => handlers.get('fixml:start')(event, process.cwd()),
-    send: (message) => handlers.get('fixml:message')(event, message)
+    start: (serverId = 'fixml') => handlers.get(`${serverId}:start`)(event, process.cwd()),
+    send: (message, serverId = 'fixml') => handlers.get(`${serverId}:message`)(event, message)
   };
 }
 
@@ -78,5 +78,29 @@ test('FIXML starts the bundled server and bridges framed LSP messages', async ()
     jsonrpc: '2.0',
     id: 1,
     result: { ok: true }
+  });
+});
+
+test('SatisScript uses the generic registered LSP process bridge', async () => {
+  const harness = createHarness();
+  const started = harness.start('satisscript');
+  const child = harness.children[0];
+  child.emit('spawn');
+  const result = await started;
+
+  assert.match(result.command, /packages[\\/]SATISSCRIPT-LSP[\\/]dist[\\/]server\.js$/);
+  assert.deepEqual(JSON.parse(JSON.stringify(child.args)), [result.command, '--stdio']);
+  assert.equal(child.command, process.execPath);
+  assert.equal(child.options.env.ELECTRON_RUN_AS_NODE, '1');
+
+  harness.send({ jsonrpc: '2.0', method: 'initialized', params: {} }, 'satisscript');
+  assert.equal(child.writes.length, 1);
+
+  child.stdout.emit('data', frame({ jsonrpc: '2.0', method: 'textDocument/publishDiagnostics', params: { diagnostics: [] } }));
+  assert.equal(harness.messages[0][0], 'satisscript:message');
+  assert.deepEqual(JSON.parse(JSON.stringify(harness.messages[0][1])), {
+    jsonrpc: '2.0',
+    method: 'textDocument/publishDiagnostics',
+    params: { diagnostics: [] }
   });
 });
