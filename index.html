@@ -107,6 +107,8 @@
     <nav id="activity-bar" aria-label="Sidebar views" data-i18n-aria="sidebarViews">
       <button class="activity-button" type="button" data-sidebar-target="file-tree" aria-label="Explorer" title="Explorer" data-i18n-title="explorer" data-i18n-aria="explorer" aria-pressed="true"><img src="icons/sidebar_icons/explorer.svg" class="sidebar-icon" width="22" height="22" alt="" /></button>
       <button class="activity-button" type="button" data-sidebar-target="git-sidebar" aria-label="Source Control" title="Source Control" data-i18n-title="sourceControl" data-i18n-aria="sourceControl" aria-pressed="false"><img src="icons/sidebar_icons/source-control.svg" class="sidebar-icon" width="22" height="22" alt="" /></button>
+      <button id="node-sidebar-btn" class="activity-button" type="button" data-sidebar-target="node-sidebar" aria-label="Node.js" title="Node.js" data-i18n-title="nodeSidebar" data-i18n-aria="nodeSidebar" aria-pressed="false" hidden><img src="icons/explorer_file_icons/nodejs_alt.svg" class="sidebar-icon" width="22" height="22" alt="" /></button>
+      <button id="npm-sidebar-btn" class="activity-button" type="button" data-sidebar-target="npm-sidebar" aria-label="npm" title="npm" data-i18n-title="npmSidebar" data-i18n-aria="npmSidebar" aria-pressed="false" hidden><span aria-hidden="true" style="font-size:10px;font-weight:700;font-family:var(--font-mono);">npm</span></button>
     </nav>
     <aside id="file-tree">
       <div id="tree-header" data-i18n="explorer">Explorer</div>
@@ -114,6 +116,12 @@
     </aside>
     <aside id="git-sidebar" aria-label="Git controls" data-i18n-aria="gitControls" hidden>
       <div id="git-sidebar-mount"></div>
+    </aside>
+    <aside id="node-sidebar" aria-label="Node.js" data-i18n-aria="nodeSidebar" hidden>
+      <div id="node-sidebar-mount"></div>
+    </aside>
+    <aside id="npm-sidebar" aria-label="npm" data-i18n-aria="npmSidebar" hidden>
+      <div id="npm-sidebar-mount"></div>
     </aside>
     <div id="sidebar-resizer" class="sidebar-resizer" title="Resize sidebar" data-i18n-title="resizeSidebar"></div>
     <div id="workspace">
@@ -250,9 +258,11 @@
       function updateSidebarResizer() {
         const fileTree = document.getElementById('file-tree');
         const gitSidebar = document.getElementById('git-sidebar');
+        const nodeSidebar = document.getElementById('node-sidebar');
+        const npmSidebar = document.getElementById('npm-sidebar');
         const resizer = document.getElementById('sidebar-resizer');
         if (resizer) {
-          const anyOpen = (fileTree && !fileTree.hidden) || (gitSidebar && !gitSidebar.hidden);
+          const anyOpen = (fileTree && !fileTree.hidden) || (gitSidebar && !gitSidebar.hidden) || (nodeSidebar && !nodeSidebar.hidden) || (npmSidebar && !npmSidebar.hidden);
           resizer.hidden = !anyOpen;
         }
       }
@@ -261,7 +271,7 @@
         button.addEventListener('click', () => {
           const target = document.getElementById(button.dataset.sidebarTarget);
           const shouldShow = target.hidden;
-          document.querySelectorAll('#file-tree, #git-sidebar').forEach((panel) => {
+          document.querySelectorAll('#file-tree, #git-sidebar, #node-sidebar, #npm-sidebar').forEach((panel) => {
             panel.hidden = panel !== target || !shouldShow;
           });
           document.querySelectorAll('[data-sidebar-target]').forEach((item) => {
@@ -312,7 +322,7 @@
           sourceJavaScript: 'JavaScript', sourceHtml: 'HTML', sourceTypeScript: 'TypeScript', sourceJson: 'JSON', sourceXml: 'XML', sourceSatisScript: 'SatisScript', sourcePlainText: 'Plain Text', sourcePython: 'Python', sourceMarkdown: 'Markdown',
           sourceToml: 'TOML', sourceSql: 'SQL',
           interfaceTheme: 'Interface theme', darkTheme: 'Dark Theme', lightTheme: 'Light Theme', highContrastTheme: 'High Contrast',
-          changeLanguage: 'Change interface language', sidebarViews: 'Sidebar views', gitControls: 'Git controls', editorPanels: 'Editor panels', problems: 'Problems',
+          changeLanguage: 'Change interface language', sidebarViews: 'Sidebar views', gitControls: 'Git controls', nodeSidebar: 'Node.js', npmSidebar: 'npm', editorPanels: 'Editor panels', problems: 'Problems',
           terminal: 'Terminal', terminalCommand: 'Terminal command', terminalInput: 'Type a command and press Enter',
           resizeBottomPanel: 'Resize bottom panel', resizeSidebar: 'Resize sidebar', noProblems: 'No problems detected', treePrompt: 'Open a file to browse its folder',
           findInFile: 'Find in file', findPlaceholder: 'Find...', previousMatch: 'Previous match', nextMatch: 'Next match', close: 'Close',
@@ -334,7 +344,7 @@
           sourceJavaScript: 'JavaScript', sourceHtml: 'HTML', sourceTypeScript: 'TypeScript', sourceJson: 'JSON', sourceXml: 'XML', sourceSatisScript: 'SatisScript', sourcePlainText: 'Texto sin formato', sourcePython: 'Python', sourceMarkdown: 'Markdown',
           sourceToml: 'TOML', sourceSql: 'SQL',
           interfaceTheme: 'Tema de la interfaz', darkTheme: 'Tema oscuro', lightTheme: 'Tema claro', highContrastTheme: 'Alto contraste',
-          changeLanguage: 'Cambiar el idioma de la interfaz', sidebarViews: 'Vistas de la barra lateral', gitControls: 'Controles de Git', editorPanels: 'Paneles del editor', problems: 'Problemas',
+          changeLanguage: 'Cambiar el idioma de la interfaz', sidebarViews: 'Vistas de la barra lateral', gitControls: 'Controles de Git', nodeSidebar: 'Node.js', npmSidebar: 'npm', editorPanels: 'Paneles del editor', problems: 'Problemas',
           terminal: 'Terminal', terminalCommand: 'Comando de terminal', terminalInput: 'Escribe un comando y pulsa Intro',
           resizeBottomPanel: 'Cambiar el tamaño del panel inferior', resizeSidebar: 'Cambiar el tamaño de la barra lateral', noProblems: 'No se detectaron problemas', treePrompt: 'Abre un archivo para explorar su carpeta',
           findInFile: 'Buscar en el archivo', findPlaceholder: 'Buscar...', previousMatch: 'Coincidencia anterior', nextMatch: 'Siguiente coincidencia', close: 'Cerrar',
@@ -1121,10 +1131,12 @@
       if (!directoryPath) {
         currentDirectory = null;
         await window.api.setGitWorkspace(null);
+        await window.api.setNodeWorkspace(null);
         return;
       }
       currentDirectory = directoryPath;
       await window.api.setGitWorkspace(directoryPath);
+      await window.api.setNodeWorkspace(directoryPath);
       const treeRoot = document.getElementById('tree-root');
       treeRoot.innerHTML = '';
 
@@ -1626,6 +1638,11 @@
       applyInterfaceLanguage(window.appSettings?.language || 'en');
       updateSourceLanguageLabel();
       setSatiscodeStatus('operational');
+      if (window.appSettings?.node) {
+        document.getElementById('node-sidebar-btn').hidden = false;
+        document.getElementById('npm-sidebar-btn').hidden = false;
+        window.api.setNodeWorkspace(currentDirectory);
+      }
 
       document.getElementById('source-language-btn').addEventListener('click', () => {
         const options = document.getElementById('source-language-options');
