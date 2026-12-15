@@ -71,6 +71,7 @@
       "icons/**/*",
       "UI/git_sidebar/*",
       "UI/node_sidebar/*",
+      "UI/Python_Sidebar/*",
       "UI/markdown_view/**/*",
       "UI/tab_manager/*",
       "node_modules/**/*",

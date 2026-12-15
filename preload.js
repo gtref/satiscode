@@ -2,10 +2,12 @@ const { contextBridge, ipcRenderer } = require('electron');
 const hljs = require('highlight.js');
 const { GitUi } = require('./UI/git_sidebar/gitui');
 const { NodeSidebar } = require('./UI/node_sidebar/node-sidebar');
+const { PythonSidebar } = require('./UI/Python_Sidebar/python-sidebar');
 
 let gitUi = null;
 let nodeSidebar = null;
 let npmSidebar = null;
+let pythonSidebar = null;
 const gitApi = { run: (operation, workspace, args = []) => ipcRenderer.invoke('git:run', { operation, workspace, args }) };
 
 globalThis.addEventListener('DOMContentLoaded', () => {
@@ -27,6 +29,19 @@ globalThis.addEventListener('DOMContentLoaded', () => {
     npmSidebar.render();
     npmSidebar.initListeners();
   }
+  const pythonContainer = globalThis.document.getElementById('python-sidebar-mount');
+  if (pythonContainer) {
+    pythonSidebar = new PythonSidebar(pythonContainer, {
+      inspectEnv: (workspace) => ipcRenderer.invoke('python:inspectEnv', workspace),
+      onNavigate: (warning) => {
+        const line = (warning.range?.start?.line ?? (warning.startLineNumber ? warning.startLineNumber - 1 : 0)) + 1;
+        const column = (warning.range?.start?.character ?? (warning.startColumn ? warning.startColumn - 1 : 0)) + 1;
+        globalThis.dispatchEvent(new globalThis.CustomEvent('satiscode:navigate', { detail: { lineNumber: line, column } }));
+      }
+    });
+    pythonSidebar.render();
+    pythonSidebar.initListeners();
+  }
 });
 
 contextBridge.exposeInMainWorld('api', {
@@ -47,6 +62,9 @@ contextBridge.exposeInMainWorld('api', {
   setGitWorkspace: (workspace) => gitUi?.setWorkspace(workspace),
   setNodeWorkspace: (workspace) => Promise.all([nodeSidebar?.setWorkspace(workspace), npmSidebar?.setWorkspace(workspace)]),
   inspectNodeWorkspace: (workspace) => ipcRenderer.invoke('node:inspectWorkspace', workspace),
+  setPythonWorkspace: (workspace) => pythonSidebar?.setWorkspace(workspace),
+  setPythonWarnings: (warnings, uri) => pythonSidebar?.setWarnings(warnings, uri),
+  inspectPythonEnv: (workspace) => ipcRenderer.invoke('python:inspectEnv', workspace),
   gitBlame: (workspace, filePath) => gitApi.run('blame', workspace, [filePath]),
   updaterCheck: () => ipcRenderer.invoke('updater:check'),
   updaterDownload: () => ipcRenderer.invoke('updater:download'),

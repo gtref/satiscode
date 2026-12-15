@@ -322,6 +322,7 @@ body {
 #git-sidebar[hidden],
 #node-sidebar[hidden],
 #npm-sidebar[hidden],
+#python-sidebar[hidden],
 .activity-button[hidden] {
   display: none;
 }
@@ -342,7 +343,8 @@ body {
 
 #git-sidebar,
 #node-sidebar,
-#npm-sidebar {
+#npm-sidebar,
+#python-sidebar {
   width: var(--sidebar-width, 260px);
   min-width: 170px;
   max-width: 800px;
@@ -366,6 +368,26 @@ body {
 .node-entry { display: flex; justify-content: space-between; gap: 8px; padding: 3px 2px; border-bottom: 1px solid var(--vscode-border); min-width: 0; }
 .node-entry-name { font-family: var(--font-mono); color: var(--vscode-text-main); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .node-entry-meta { font-family: var(--font-mono); color: var(--vscode-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 55%; }
+.python-panel { display: flex; flex-direction: column; gap: 8px; min-width: 0; font-size: 12px; }
+.python-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.python-title { margin: 0; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; }
+.python-refresh-btn { padding: 4px 8px; border: 1px solid var(--vscode-border); border-radius: 4px; background: var(--vscode-toolbar-bg); color: var(--vscode-text-main); cursor: pointer; font-size: 11px; }
+.python-refresh-btn:disabled { opacity: 0.5; cursor: default; }
+.python-message, .python-env-path { margin: 0; color: var(--vscode-text-muted); overflow-wrap: anywhere; }
+.python-message--error { color: #f48771; }
+.python-section-title { margin: 6px 0 2px; font-size: 10px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--vscode-text-muted); }
+.python-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; max-height: 200px; overflow-y: auto; }
+.python-empty { color: var(--vscode-text-muted); padding: 2px 0; }
+.python-warning-entry { display: flex; align-items: flex-start; gap: 6px; padding: 4px; border-radius: 4px; cursor: pointer; }
+.python-warning-entry:hover { background: var(--vscode-hover-item); }
+.python-badge { font-size: 10px; padding: 1px 5px; border-radius: 3px; flex-shrink: 0; text-transform: uppercase; }
+.python-badge--error { background: rgba(241, 76, 76, 0.2); color: #f48771; }
+.python-badge--warning { background: rgba(204, 167, 0, 0.2); color: #cca700; }
+.python-badge--info { background: rgba(0, 127, 212, 0.2); color: #75beff; }
+.python-item-text { overflow-wrap: anywhere; }
+.python-env-entry, .python-package-entry { display: flex; justify-content: space-between; gap: 8px; padding: 3px 2px; border-bottom: 1px solid var(--vscode-border); min-width: 0; }
+.python-env-key, .python-pkg-name { font-family: var(--font-mono); color: var(--vscode-text-main); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.python-env-value, .python-pkg-version { font-family: var(--font-mono); color: var(--vscode-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 55%; }
 
 #git-sidebar input,
 #git-sidebar button {
