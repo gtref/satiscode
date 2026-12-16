@@ -26,6 +26,7 @@ function loadPreloadApi() {
       if (id === 'highlight.js') return { getLanguage: () => null, highlight: () => ({ value: '' }) };
       if (id === './UI/git_sidebar/gitui') return { GitUi: class {} };
       if (id === './UI/node_sidebar/node-sidebar') return { NodeSidebar: class {} };
+      if (id === './UI/Python_Sidebar/python-sidebar') return { PythonSidebar: class {} };
       return require(id);
     }
   });

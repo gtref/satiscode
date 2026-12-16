@@ -728,6 +728,11 @@ ipcMain.handle('node:inspectWorkspace', (_event, workspacePath) => {
   return inspectNodeWorkspace(workspacePath);
 });
 
+ipcMain.handle('python:inspectEnv', (_event, workspacePath) => {
+  const { inspectPythonEnvironment } = require(path.join(__dirname, 'main', 'python-env-service'));
+  return inspectPythonEnvironment(workspacePath);
+});
+
 ipcMain.handle('clangd:start', (event, rootPath) => startClangd(event, rootPath));
 ipcMain.on('clangd:message', (_event, message) => sendToClangd(message));
 ipcMain.on('clangd:stop', stopClangd);
