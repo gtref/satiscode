@@ -735,6 +735,7 @@ ipcMain.handle('pyright:start', (event, rootPath) => startPyright(event, rootPat
 ipcMain.on('pyright:message', (_event, message) => sendToPyright(message));
 ipcMain.on('pyright:stop', stopPyright);
 registerLspServer('fixson', 'FIXSON-LSP');
+registerLspServer('fixsonc', 'FIXSONC-LSP');
 registerLspServer('fixml', 'FIXML-LSP');
 registerLspServer('satisscript', 'SATISSCRIPT-LSP');
 

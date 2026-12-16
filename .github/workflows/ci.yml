@@ -57,6 +57,7 @@ jobs:
       - name: Install LSP subpackage dependencies
         run: |
           npm --prefix packages/FIXSON-LSP ci
+          npm --prefix packages/FIXSONC-LSP ci
           npm --prefix packages/FIXML-LSP ci
           npm --prefix packages/SATISSCRIPT-LSP ci
 
@@ -117,6 +118,7 @@ jobs:
       - name: Install LSP subpackage dependencies
         run: |
           npm --prefix packages/FIXSON-LSP ci
+          npm --prefix packages/FIXSONC-LSP ci
           npm --prefix packages/FIXML-LSP ci
           npm --prefix packages/SATISSCRIPT-LSP ci
 

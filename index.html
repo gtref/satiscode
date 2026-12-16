@@ -74,6 +74,7 @@
         <button class="source-language-option" data-source-language="html"><span class="language-badge">&lt;&gt;</span><span data-i18n="sourceHtml">HTML</span></button>
         <button class="source-language-option" data-source-language="typescript"><span class="language-badge">TS</span><span data-i18n="sourceTypeScript">TypeScript</span></button>
         <button class="source-language-option" data-source-language="json"><span class="language-badge">{ }</span><span data-i18n="sourceJson">JSON</span></button>
+        <button class="source-language-option" data-source-language="jsonc"><span class="language-badge">{//}</span><span data-i18n="sourceJsonc">JSONC</span></button>
         <button class="source-language-option" data-source-language="xml"><span class="language-badge">&lt;/&gt;</span><span data-i18n="sourceXml">XML</span></button>
         <button class="source-language-option" data-source-language="satisscript"><span class="language-badge">SS</span><span data-i18n="sourceSatisScript">SatisScript</span></button>
         <button class="source-language-option" data-source-language="plaintext"><span class="language-badge">Aa</span><span data-i18n="sourcePlainText">Plain Text</span></button>
@@ -319,7 +320,7 @@
           newFile: 'New', openFile: 'Open', openFolder: 'Open Folder', saveFile: 'Save', saveAs: 'Save As', gitBlame: '⑂ Blame',
           showGitBlame: 'Show Git blame for the active file', find: 'Find', exit: 'Exit', explorer: 'Explorer', sourceControl: 'Source Control',
           sourceLanguage: 'Select source language', sourceAuto: 'Auto', sourceC: 'C', sourceCpp: 'C++', sourceCss: 'CSS',
-          sourceJavaScript: 'JavaScript', sourceHtml: 'HTML', sourceTypeScript: 'TypeScript', sourceJson: 'JSON', sourceXml: 'XML', sourceSatisScript: 'SatisScript', sourcePlainText: 'Plain Text', sourcePython: 'Python', sourceMarkdown: 'Markdown',
+          sourceJavaScript: 'JavaScript', sourceHtml: 'HTML', sourceTypeScript: 'TypeScript', sourceJson: 'JSON', sourceJsonc: 'JSONC', sourceXml: 'XML', sourceSatisScript: 'SatisScript', sourcePlainText: 'Plain Text', sourcePython: 'Python', sourceMarkdown: 'Markdown',
           sourceToml: 'TOML', sourceSql: 'SQL',
           interfaceTheme: 'Interface theme', darkTheme: 'Dark Theme', lightTheme: 'Light Theme', highContrastTheme: 'High Contrast',
           changeLanguage: 'Change interface language', sidebarViews: 'Sidebar views', gitControls: 'Git controls', nodeSidebar: 'Node.js', npmSidebar: 'npm', editorPanels: 'Editor panels', problems: 'Problems',
@@ -333,6 +334,7 @@
           clangdIdle: 'clangd: idle', clangdReady: 'clangd: ready', clangdStarting: 'clangd: starting', clangdUnavailable: 'clangd: unavailable',
           pyrightReady: 'pyright: ready', pyrightStarting: 'pyright: starting', pyrightUnavailable: 'pyright: unavailable',
           fixsonReady: 'fixson: ready', fixsonStarting: 'fixson: starting', fixsonUnavailable: 'fixson: unavailable',
+          fixsoncReady: 'fixsonc: ready', fixsoncStarting: 'fixsonc: starting', fixsoncUnavailable: 'fixsonc: unavailable',
           fixmlReady: 'fixml: ready', fixmlStarting: 'fixml: starting', fixmlUnavailable: 'fixml: unavailable',
           satisscriptReady: 'SatisScript: ready', satisscriptStarting: 'SatisScript: starting', satisscriptUnavailable: 'SatisScript: unavailable',
           operational: 'satiscode: Operational', starting: 'satiscode: Starting', error: 'satiscode: Error', offline: 'satiscode: Offline'
@@ -341,7 +343,7 @@
           newFile: 'Nuevo', openFile: 'Abrir archivo', openFolder: 'Abrir carpeta', saveFile: 'Guardar', saveAs: 'Guardar como', gitBlame: '⑂ Anotaciones',
           showGitBlame: 'Mostrar las anotaciones Git del archivo activo', find: 'Buscar', exit: 'Salir', explorer: 'Explorador', sourceControl: 'Control de código fuente',
           sourceLanguage: 'Seleccionar lenguaje del archivo', sourceAuto: 'Automático', sourceC: 'C', sourceCpp: 'C++', sourceCss: 'CSS',
-          sourceJavaScript: 'JavaScript', sourceHtml: 'HTML', sourceTypeScript: 'TypeScript', sourceJson: 'JSON', sourceXml: 'XML', sourceSatisScript: 'SatisScript', sourcePlainText: 'Texto sin formato', sourcePython: 'Python', sourceMarkdown: 'Markdown',
+          sourceJavaScript: 'JavaScript', sourceHtml: 'HTML', sourceTypeScript: 'TypeScript', sourceJson: 'JSON', sourceJsonc: 'JSONC', sourceXml: 'XML', sourceSatisScript: 'SatisScript', sourcePlainText: 'Texto sin formato', sourcePython: 'Python', sourceMarkdown: 'Markdown',
           sourceToml: 'TOML', sourceSql: 'SQL',
           interfaceTheme: 'Tema de la interfaz', darkTheme: 'Tema oscuro', lightTheme: 'Tema claro', highContrastTheme: 'Alto contraste',
           changeLanguage: 'Cambiar el idioma de la interfaz', sidebarViews: 'Vistas de la barra lateral', gitControls: 'Controles de Git', nodeSidebar: 'Node.js', npmSidebar: 'npm', editorPanels: 'Paneles del editor', problems: 'Problemas',
@@ -355,6 +357,7 @@
           clangdIdle: 'clangd: inactivo', clangdReady: 'clangd: listo', clangdStarting: 'clangd: iniciando', clangdUnavailable: 'clangd: no disponible',
           pyrightReady: 'pyright: listo', pyrightStarting: 'pyright: iniciando', pyrightUnavailable: 'pyright: no disponible',
           fixsonReady: 'fixson: listo', fixsonStarting: 'fixson: iniciando', fixsonUnavailable: 'fixson: no disponible',
+          fixsoncReady: 'fixsonc: listo', fixsoncStarting: 'fixsonc: iniciando', fixsoncUnavailable: 'fixsonc: no disponible',
           fixmlReady: 'fixml: listo', fixmlStarting: 'fixml: iniciando', fixmlUnavailable: 'fixml: no disponible',
           satisscriptReady: 'SatisScript: listo', satisscriptStarting: 'SatisScript: iniciando', satisscriptUnavailable: 'SatisScript: no disponible',
           operational: 'satiscode: operativo', starting: 'satiscode: iniciando', error: 'satiscode: error', offline: 'satiscode: desconectado'
@@ -375,8 +378,10 @@
       };
       const hasEditorLanguage = (filePath) => isCppFile(filePath) || languageByExtension.has(extensionForPath(filePath));
       const activeLanguage = (filePath) => manualLanguage || languageForPath(filePath || '');
+      const monacoLanguageFor = (language) => (language === 'jsonc' ? 'json' : language);
       const isActiveCppLanguage = () => activeLanguage(currentFilePath) === 'c' || activeLanguage(currentFilePath) === 'cpp';
       const isActivePythonLanguage = () => activeLanguage(currentFilePath) === 'python';
+      const isActiveJsoncLanguage = () => activeLanguage(currentFilePath) === 'jsonc' || (activeLanguage(currentFilePath) === 'json' && extensionForPath(currentFilePath || '') === '.jsonc');
       const isActiveJsonLanguage = () => activeLanguage(currentFilePath) === 'json' && extensionForPath(currentFilePath || '') !== '.jsonc';
       const isActiveXmlLanguage = () => activeLanguage(currentFilePath) === 'xml';
       const isActiveSatisScriptLanguage = () => activeLanguage(currentFilePath) === 'satisscript';
@@ -665,6 +670,7 @@
       }
 
       function registerLspProviders(server) {
+        const monacoLanguageId = server.monacoLanguageId || server.languageId;
         if (server.capabilities.completion) {
           const { CompletionItemKind } = monaco.languages;
           // LSP and Monaco assign different numbers to these completion kinds.
@@ -674,7 +680,7 @@
             [14, CompletionItemKind.Keyword],
             [15, CompletionItemKind.Snippet]
           ]);
-          monaco.languages.registerCompletionItemProvider(server.languageId, {
+          monaco.languages.registerCompletionItemProvider(monacoLanguageId, {
             triggerCharacters: server.completionTriggerCharacters || [],
             provideCompletionItems: async (_model, position) => {
               if (!server.ready || !server.matches() || !currentDocumentUri) return { suggestions: [] };
@@ -701,7 +707,7 @@
           });
         }
         if (server.capabilities.hover) {
-          monaco.languages.registerHoverProvider(server.languageId, {
+          monaco.languages.registerHoverProvider(monacoLanguageId, {
             provideHover: async (_model, position) => {
               if (!server.ready || !server.matches() || !currentDocumentUri) return null;
               const result = await sendLspRequest(server, 'textDocument/hover', {
@@ -718,7 +724,7 @@
           });
         }
         if (server.capabilities.definition) {
-          monaco.languages.registerDefinitionProvider(server.languageId, {
+          monaco.languages.registerDefinitionProvider(monacoLanguageId, {
             provideDefinition: async (_model, position) => {
               if (!server.ready || !server.matches() || !currentDocumentUri) return [];
               const requestedUri = currentDocumentUri;
@@ -738,6 +744,22 @@
           });
         }
       }
+
+      const fixsoncLsp = registerLspServer({
+        id: 'fixsonc',
+        name: 'FIXSONC',
+        languageId: 'jsonc',
+        monacoLanguageId: 'json',
+        extensions: ['.jsonc'],
+        matches: isActiveJsoncLanguage,
+        status: {
+          starting: 'fixsoncStarting',
+          ready: 'fixsoncReady',
+          unavailable: 'fixsoncUnavailable'
+        },
+        completionTriggerCharacters: ['"'],
+        capabilities: { completion: true, hover: true, definition: false }
+      });
 
       const satisScriptLsp = registerLspServer({
         id: 'satisscript',
@@ -794,8 +816,8 @@
       function updateSourceLanguageLabel() {
         const language = activeLanguage(currentFilePath);
         const labels = translations[window.appSettings?.language] || translations.en;
-        const languageLabels = { auto: labels.sourceAuto, c: labels.sourceC, cpp: labels.sourceCpp, css: labels.sourceCss, javascript: labels.sourceJavaScript, html: labels.sourceHtml, typescript: labels.sourceTypeScript, json: labels.sourceJson, xml: labels.sourceXml, satisscript: labels.sourceSatisScript, python: labels.sourcePython, plaintext: labels.sourcePlainText, markdown: labels.sourceMarkdown, toml: labels.sourceToml || 'TOML', sql: labels.sourceSql || 'SQL' };
-        const icons = { auto: '◇', c: 'C', cpp: 'C++', css: '#', javascript: 'JS', html: '<>', typescript: 'TS', json: '{}', xml: '</>', satisscript: 'SS', python: 'Py', plaintext: 'Aa', markdown: 'MD', toml: 'TOML', sql: 'SQL' };
+        const languageLabels = { auto: labels.sourceAuto, c: labels.sourceC, cpp: labels.sourceCpp, css: labels.sourceCss, javascript: labels.sourceJavaScript, html: labels.sourceHtml, typescript: labels.sourceTypeScript, json: labels.sourceJson, jsonc: labels.sourceJsonc || 'JSONC', xml: labels.sourceXml, satisscript: labels.sourceSatisScript, python: labels.sourcePython, plaintext: labels.sourcePlainText, markdown: labels.sourceMarkdown, toml: labels.sourceToml || 'TOML', sql: labels.sourceSql || 'SQL' };
+        const icons = { auto: '◇', c: 'C', cpp: 'C++', css: '#', javascript: 'JS', html: '<>', typescript: 'TS', json: '{}', jsonc: '{//}', xml: '</>', satisscript: 'SS', python: 'Py', plaintext: 'Aa', markdown: 'MD', toml: 'TOML', sql: 'SQL' };
         document.getElementById('source-language-label').textContent = languageLabels[language] || languageLabels.auto;
         document.querySelector('#source-language-btn .language-badge').textContent = icons[language] || icons.auto;
       }
@@ -829,7 +851,7 @@
         manualLanguage = language === 'auto' ? null : language;
         const selectedLanguage = activeLanguage(currentFilePath);
 
-        monaco.editor.setModelLanguage(window.editor.getModel(), selectedLanguage);
+        monaco.editor.setModelLanguage(window.editor.getModel(), monacoLanguageFor(selectedLanguage));
         updateSourceLanguageLabel();
 
         if (isActiveCppLanguage()) {
@@ -949,7 +971,7 @@
         window.editor.setModel(tab.model);
         updateMarkdownDisplay(tab);
         updateSourceLanguageLabel();
-        if (!isActiveSatisScriptLanguage()) stopRegisteredLspServers();
+        if (!activeLspServer()) stopRegisteredLspServers();
 
         if (isActiveCppLanguage()) {
           if (pyrightStarted) {
@@ -1510,6 +1532,7 @@
           { open: "'", close: "'" }
         ]
       });
+      registerLspProviders(fixsoncLsp);
       registerLspProviders(satisScriptLsp);
 
       window.editor = monaco.editor.create(document.getElementById('editor'), {
@@ -1878,10 +1901,10 @@
         if (tab.id === tabManager.activeTabId) {
           currentFilePath = savedPath;
           currentDocumentUri = pathToUri(savedPath);
-          monaco.editor.setModelLanguage(tab.model, languageForPath(savedPath));
+          monaco.editor.setModelLanguage(tab.model, monacoLanguageFor(languageForPath(savedPath)));
           updateMarkdownDisplay(tab);
           updateSourceLanguageLabel();
-          if (!isActiveSatisScriptLanguage()) stopRegisteredLspServers();
+          if (!activeLspServer()) stopRegisteredLspServers();
           if (isActiveCppLanguage()) {
             if (pyrightStarted) {
               if (previousDocumentUri) sendPyrightNotification('textDocument/didClose', { textDocument: { uri: previousDocumentUri } });
