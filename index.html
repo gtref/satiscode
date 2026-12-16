@@ -135,11 +135,11 @@
       <section id="bottom-panel" aria-label="Editor panels" data-i18n-aria="editorPanels">
         <div id="bottom-panel-resizer" title="Resize bottom panel" data-i18n-title="resizeBottomPanel"></div>
         <div id="bottom-panel-header" role="tablist" aria-label="Editor panels" data-i18n-aria="editorPanels">
-          <button id="problems-tab" class="bottom-panel-tab" type="button" role="tab" aria-selected="true" aria-controls="problems-content">
+          <button id="problems-tab" class="bottom-panel-tab" type="button" role="tab" aria-selected="true" aria-controls="problems-content" tabindex="0">
             <span data-i18n="problems">Problems</span>
             <span id="problems-count">0</span>
           </button>
-          <button id="terminal-tab" class="bottom-panel-tab" type="button" role="tab" aria-selected="false" aria-controls="terminal-content" data-i18n="terminal">Terminal</button>
+          <button id="terminal-tab" class="bottom-panel-tab" type="button" role="tab" aria-selected="false" aria-controls="terminal-content" tabindex="-1" data-i18n="terminal">Terminal</button>
         </div>
         <div id="problems-content" class="bottom-panel-content" role="tabpanel" aria-labelledby="problems-tab">
           <div id="problems-list"><div id="no-problems" data-i18n="noProblems">No problems detected.</div></div>
@@ -408,6 +408,18 @@
         return String(value).replace(/[&<>'"]/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[character]));
       }
 
+      function isDiagnosticsForCurrentDocument(diagUri, isServerActive) {
+        if (!isServerActive || !currentDocumentUri) return false;
+        return !diagUri || normalizeDocumentUri(diagUri) === normalizeDocumentUri(currentDocumentUri);
+      }
+
+      function navigateToProblem(problem) {
+        if (!problem || !window.editor) return;
+        window.editor.setPosition({ lineNumber: problem.startLineNumber, column: problem.startColumn });
+        window.editor.revealLineInCenter(problem.startLineNumber);
+        window.editor.focus();
+      }
+
       function renderProblems() {
         const list = document.getElementById('problems-list');
         const count = document.getElementById('problems-count');
@@ -416,7 +428,7 @@
         list.innerHTML = currentProblems.length ? currentProblems.map((problem, index) => {
           const severityClass = problem.severity === monaco.MarkerSeverity.Warning ? ' warning' : '';
           const icon = problem.severity === monaco.MarkerSeverity.Warning ? '!' : '×';
-          return `<div class="problem${severityClass}" data-problem-index="${index}">
+          return `<div class="problem${severityClass}" data-problem-index="${index}" role="button" tabindex="0">
             <span class="problem-icon">${icon}</span>
             <span class="problem-message">${escapeHtml(problem.message)}</span>
             <span class="problem-location">${problem.startLineNumber}:${problem.startColumn}</span>
@@ -424,12 +436,13 @@
         }).join('') : `<div id="no-problems">${translations[window.appSettings?.language]?.noProblems || translations.en.noProblems}${window.appSettings?.userName ? `, ${escapeHtml(window.appSettings.userName)}` : ''}.</div>`;
 
         list.querySelectorAll('.problem').forEach((element) => {
-          element.addEventListener('click', () => {
-            const problem = currentProblems[Number(element.dataset.problemIndex)];
-            if (!problem) return;
-            window.editor.setPosition({ lineNumber: problem.startLineNumber, column: problem.startColumn });
-            window.editor.revealLineInCenter(problem.startLineNumber);
-            window.editor.focus();
+          const openProblem = () => navigateToProblem(currentProblems[Number(element.dataset.problemIndex)]);
+          element.addEventListener('click', openProblem);
+          element.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              openProblem();
+            }
           });
         });
       }
@@ -1515,6 +1528,7 @@
           if (message.error) request.reject(message.error); else request.resolve(message.result);
         }
         if (message.method === 'textDocument/publishDiagnostics') {
+          if (!isDiagnosticsForCurrentDocument(message.params?.uri, clangdStarted && isActiveCppLanguage())) return;
           currentProblems = (message.params.diagnostics || []).map((diagnostic) => ({
             ...rangeToMonaco(diagnostic.range),
             message: diagnostic.message,
@@ -1541,8 +1555,7 @@
           if (message.error) request.reject(message.error); else request.resolve(message.result);
         }
         if (message.method === 'textDocument/publishDiagnostics') {
-          const diagUri = message.params?.uri;
-          if (currentDocumentUri && diagUri && normalizeDocumentUri(diagUri) !== normalizeDocumentUri(currentDocumentUri)) {
+          if (!isDiagnosticsForCurrentDocument(message.params?.uri, pyrightStarted && isActivePythonLanguage())) {
             return;
           }
           currentProblems = (message.params?.diagnostics || []).map((diagnostic) => ({
@@ -1577,8 +1590,7 @@
           else request.resolve(message.result);
         }
         if (message.method === 'textDocument/publishDiagnostics') {
-          const diagUri = message.params?.uri;
-          if (currentDocumentUri && diagUri && normalizeDocumentUri(diagUri) !== normalizeDocumentUri(currentDocumentUri)) return;
+          if (!isDiagnosticsForCurrentDocument(message.params?.uri, fixsonStarted && isActiveJsonLanguage())) return;
           currentProblems = (message.params?.diagnostics || []).map((diagnostic) => ({
             ...rangeToMonaco(diagnostic.range),
             message: diagnostic.message,
@@ -1613,8 +1625,7 @@
           else request.resolve(message.result);
         }
         if (message.method === 'textDocument/publishDiagnostics') {
-          const diagUri = message.params?.uri;
-          if (currentDocumentUri && diagUri && normalizeDocumentUri(diagUri) !== normalizeDocumentUri(currentDocumentUri)) return;
+          if (!isDiagnosticsForCurrentDocument(message.params?.uri, fixmlStarted && isActiveXmlLanguage())) return;
           currentProblems = (message.params?.diagnostics || []).map((diagnostic) => ({
             ...rangeToMonaco(diagnostic.range),
             message: diagnostic.message,
@@ -2140,10 +2151,13 @@
         return terminalStartPromise;
       }
 
-      function selectBottomPanelTab(selectedTab) {
-        document.querySelectorAll('.bottom-panel-tab').forEach((tab) => {
+      function selectBottomPanelTab(selectedTab, { focusTab = false } = {}) {
+        const tabs = [...document.querySelectorAll('.bottom-panel-tab')];
+        tabs.forEach((tab) => {
           const isSelected = tab.dataset.panelTab === selectedTab;
           tab.setAttribute('aria-selected', String(isSelected));
+          tab.tabIndex = isSelected ? 0 : -1;
+          if (isSelected && focusTab) tab.focus();
         });
         document.querySelectorAll('.bottom-panel-content').forEach((content) => {
           content.hidden = content.id !== `${selectedTab}-content`;
@@ -2154,8 +2168,40 @@
 
       document.getElementById('problems-tab').dataset.panelTab = 'problems';
       document.getElementById('terminal-tab').dataset.panelTab = 'terminal';
-      document.querySelectorAll('.bottom-panel-tab').forEach((tab) => {
+      const bottomPanelTabs = [...document.querySelectorAll('.bottom-panel-tab')];
+      bottomPanelTabs.forEach((tab, index) => {
         tab.addEventListener('click', () => selectBottomPanelTab(tab.dataset.panelTab));
+        tab.addEventListener('keydown', (event) => {
+          let targetIndex = -1;
+          if (event.key === 'ArrowRight') targetIndex = (index + 1) % bottomPanelTabs.length;
+          else if (event.key === 'ArrowLeft') targetIndex = (index - 1 + bottomPanelTabs.length) % bottomPanelTabs.length;
+          else if (event.key === 'Home') targetIndex = 0;
+          else if (event.key === 'End') targetIndex = bottomPanelTabs.length - 1;
+          else if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            selectBottomPanelTab(tab.dataset.panelTab, { focusTab: true });
+            return;
+          }
+          if (targetIndex >= 0) {
+            event.preventDefault();
+            selectBottomPanelTab(bottomPanelTabs[targetIndex].dataset.panelTab, { focusTab: true });
+          }
+        });
+      });
+
+      function clampBottomPanelHeight() {
+        const panel = document.getElementById('bottom-panel');
+        const workspace = document.getElementById('workspace');
+        if (!panel || !workspace) return;
+        const maxHeight = Math.max(120, workspace.getBoundingClientRect().height - 120);
+        const currentHeight = panel.getBoundingClientRect().height;
+        if (currentHeight > maxHeight) {
+          panel.style.height = `${maxHeight}px`;
+        }
+      }
+      window.addEventListener('resize', () => {
+        clampBottomPanelHeight();
+        requestAnimationFrame(() => window.editor?.layout());
       });
 
       document.getElementById('terminal-form').addEventListener('submit', async (event) => {
