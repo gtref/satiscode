@@ -1,8 +1,11 @@
 const { contextBridge, ipcRenderer } = require('electron');
 const hljs = require('highlight.js');
 const { GitUi } = require('./UI/git_sidebar/gitui');
+const { NodeSidebar } = require('./UI/node_sidebar/node-sidebar');
 
 let gitUi = null;
+let nodeSidebar = null;
+let npmSidebar = null;
 const gitApi = { run: (operation, workspace, args = []) => ipcRenderer.invoke('git:run', { operation, workspace, args }) };
 
 globalThis.addEventListener('DOMContentLoaded', () => {
@@ -10,6 +13,20 @@ globalThis.addEventListener('DOMContentLoaded', () => {
   gitUi = new GitUi(container, { gitApi });
   gitUi.render();
   gitUi.initListeners();
+
+  const inspectNode = (workspace) => ipcRenderer.invoke('node:inspectWorkspace', workspace);
+  const nodeContainer = globalThis.document.getElementById('node-sidebar-mount');
+  if (nodeContainer) {
+    nodeSidebar = new NodeSidebar(nodeContainer, { mode: 'node', inspectNode });
+    nodeSidebar.render();
+    nodeSidebar.initListeners();
+  }
+  const npmContainer = globalThis.document.getElementById('npm-sidebar-mount');
+  if (npmContainer) {
+    npmSidebar = new NodeSidebar(npmContainer, { mode: 'npm', inspectNode });
+    npmSidebar.render();
+    npmSidebar.initListeners();
+  }
 });
 
 contextBridge.exposeInMainWorld('api', {
@@ -28,6 +45,8 @@ contextBridge.exposeInMainWorld('api', {
   onTerminalError: (callback) => ipcRenderer.on('terminal:error', (_event, error) => callback(error)),
   onTerminalExit: (callback) => ipcRenderer.on('terminal:exit', (_event, exit) => callback(exit)),
   setGitWorkspace: (workspace) => gitUi?.setWorkspace(workspace),
+  setNodeWorkspace: (workspace) => Promise.all([nodeSidebar?.setWorkspace(workspace), npmSidebar?.setWorkspace(workspace)]),
+  inspectNodeWorkspace: (workspace) => ipcRenderer.invoke('node:inspectWorkspace', workspace),
   gitBlame: (workspace, filePath) => gitApi.run('blame', workspace, [filePath]),
   updaterCheck: () => ipcRenderer.invoke('updater:check'),
   updaterDownload: () => ipcRenderer.invoke('updater:download'),

@@ -70,6 +70,7 @@
       "icons.js",
       "icons/**/*",
       "UI/git_sidebar/*",
+      "UI/node_sidebar/*",
       "UI/markdown_view/**/*",
       "UI/tab_manager/*",
       "node_modules/**/*",
@@ -110,6 +111,9 @@
         "to": "help"
       }
     ],
+    "nsis": {
+      "include": "build/installer.nsh"
+    },
     "win": {
       "target": "nsis",
       "extraResources": [
