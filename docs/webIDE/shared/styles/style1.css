@@ -22,6 +22,11 @@
   --vscode-error: #f14c4c;
   --vscode-warning: #cca700;
   --vscode-badge-bg: #4d4d4d;
+  --status-starting: #d7ba7d;
+  --status-operational: #4ec9b0;
+  --status-warning: #cca700;
+  --status-error: #f14c4c;
+  --status-offline: #858585;
 
   /* Scrollbars */
   --vscode-scrollbar-thumb: rgba(121, 121, 121, 0.4);
@@ -483,7 +488,6 @@ body {
   gap: 0;
   overflow-x: auto;
   white-space: nowrap;
-  gap: 0;
   background-color: var(--vscode-sidebar-bg);
   border-bottom: 1px solid var(--vscode-border);
   font-size: 11px;
@@ -660,34 +664,67 @@ body {
 }
 
 #ideStatus {
-    font-family: var(--font-mono);
-    font-size: 11px;
-    color: var(--vscode-text-main);
-    padding: 2px 8px;
-    background-color: rgba(0, 0, 0, 0.2);
-    border-radius: 3px;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--vscode-text-main);
+  padding: 2px 8px;
+  background-color: rgba(0, 0, 0, 0.2);
+  border-radius: 3px;
+}
+
+#ideStatus[data-has-details="true"] {
+  cursor: pointer;
 }
 
 #ideStatus::before {
-    content: "";
-    display: inline-block;
-    width: 7px;
-    height: 7px;
-    margin-right: 6px;
-    border-radius: 50%;
-    background-color: var(--status-starting);
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: var(--status-starting);
+}
+
+#ideStatus[data-state="starting"]::before {
+  background-color: var(--status-starting);
 }
 
 #ideStatus[data-state="operational"]::before {
-    background-color: #4ec9b0;
+  background-color: var(--status-operational);
+}
+
+#ideStatus[data-state="warning"]::before {
+  background-color: var(--status-warning);
 }
 
 #ideStatus[data-state="error"]::before {
-    background-color: var(--status-error);
+  background-color: var(--status-error);
 }
 
 #ideStatus[data-state="offline"]::before {
-    background-color: var(--status-offline);
+  background-color: var(--status-offline);
+}
+
+.ide-status-details {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  min-width: 220px;
+  max-width: 340px;
+  padding: 8px 10px;
+  background-color: var(--vscode-sidebar-bg);
+  border: 1px solid var(--vscode-border);
+  border-radius: 4px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  color: var(--vscode-text-main);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  white-space: pre-wrap;
+  z-index: 1000;
 }
 
 /* styles of Ctrl + F */
