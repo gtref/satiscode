@@ -99,9 +99,10 @@
       </div>
     </div>
     <span id="status">clangd: idle</span>
-    <span id="ideStatus">
+    <span id="ideStatus" data-state="starting">
       <span class="status-indicator"></span>
-      satiscode: Operational
+      <span id="ideStatusText">satiscode: Starting</span>
+      <div id="ideStatusDetails" class="ide-status-details" hidden></div>
     </span>
   </div>
   <div id="content">
@@ -246,9 +247,16 @@
           return;
         }
         console.error(`Uncaught renderer error: ${event.message} at ${event.filename}:${event.lineno}:${event.colno}`, event.error?.stack || '');
+        if (typeof setSatiscodeStatus === 'function') {
+          setSatiscodeStatus('error', undefined, event.message || 'Uncaught renderer error');
+        }
       });
       window.addEventListener('unhandledrejection', (event) => {
         console.error('Unhandled renderer promise rejection:', event.reason?.stack || event.reason);
+        if (typeof setSatiscodeStatus === 'function') {
+          const reasonMessage = event.reason instanceof Error ? event.reason.message : String(event.reason || 'Unhandled rejection');
+          setSatiscodeStatus('error', undefined, reasonMessage);
+        }
       });
 
       // Open Folder Event
@@ -342,7 +350,7 @@
           fixsoncReady: 'fixsonc: ready', fixsoncStarting: 'fixsonc: starting', fixsoncUnavailable: 'fixsonc: unavailable',
           fixmlReady: 'fixml: ready', fixmlStarting: 'fixml: starting', fixmlUnavailable: 'fixml: unavailable',
           satisscriptReady: 'SatisScript: ready', satisscriptStarting: 'SatisScript: starting', satisscriptUnavailable: 'SatisScript: unavailable',
-          operational: 'satiscode: Operational', starting: 'satiscode: Starting', error: 'satiscode: Error', offline: 'satiscode: Offline'
+          operational: 'satiscode: Operational', starting: 'satiscode: Starting', warning: 'satiscode: Warning', error: 'satiscode: Error', offline: 'satiscode: Offline'
         },
         es: {
           newFile: 'Nuevo', openFile: 'Abrir archivo', openFolder: 'Abrir carpeta', saveFile: 'Guardar', saveAs: 'Guardar como', gitBlame: '⑂ Anotaciones',
@@ -365,7 +373,7 @@
           fixsoncReady: 'fixsonc: listo', fixsoncStarting: 'fixsonc: iniciando', fixsoncUnavailable: 'fixsonc: no disponible',
           fixmlReady: 'fixml: listo', fixmlStarting: 'fixml: iniciando', fixmlUnavailable: 'fixml: no disponible',
           satisscriptReady: 'SatisScript: listo', satisscriptStarting: 'SatisScript: iniciando', satisscriptUnavailable: 'SatisScript: no disponible',
-          operational: 'satiscode: operativo', starting: 'satiscode: iniciando', error: 'satiscode: error', offline: 'satiscode: desconectado'
+          operational: 'satiscode: operativo', starting: 'satiscode: iniciando', warning: 'satiscode: advertencia', error: 'satiscode: error', offline: 'satiscode: desconectado'
         }
       };
 
@@ -471,17 +479,36 @@
         }
       }
 
-      function setSatiscodeStatus(state, message) {
+      function setSatiscodeStatus(state, message, details = '') {
         const status = document.getElementById('ideStatus');
         const indicator = status?.querySelector('.status-indicator');
+        const textEl = document.getElementById('ideStatusText');
+        const detailsEl = document.getElementById('ideStatusDetails');
 
         if (!status || !indicator) return;
 
-        status.dataset.state = state;
+        const validStates = new Set(['starting', 'operational', 'warning', 'error', 'offline']);
+        const resolvedState = validStates.has(state) ? state : 'offline';
+        status.dataset.state = resolvedState;
 
         const labels = translations[window.appSettings?.language] || translations.en;
+        const fallbackLabel = resolvedState === 'warning'
+          ? (labels.warning || 'satiscode: Warning')
+          : (labels[resolvedState] || labels.operational);
+        const displayText = message || fallbackLabel;
 
-        status.lastChild.textContent = ` ${message || labels[state] || labels.operational}`;
+        if (textEl) {
+          textEl.textContent = displayText;
+        } else {
+          status.lastChild.textContent = ` ${displayText}`;
+        }
+
+        if (detailsEl) {
+          const hasDetails = Boolean(details);
+          status.dataset.hasDetails = String(hasDetails);
+          detailsEl.textContent = hasDetails ? String(details) : '';
+          if (!hasDetails) detailsEl.hidden = true;
+        }
       }
 
       function setEditorStatus(key) {
@@ -1687,7 +1714,24 @@
       });
       applyInterfaceLanguage(window.appSettings?.language || 'en');
       updateSourceLanguageLabel();
-      setSatiscodeStatus('operational');
+      setSatiscodeStatus(navigator.onLine === false ? 'offline' : 'operational');
+
+      const ideStatusEl = document.getElementById('ideStatus');
+      const ideStatusDetailsEl = document.getElementById('ideStatusDetails');
+      if (ideStatusEl && ideStatusDetailsEl) {
+        ideStatusEl.addEventListener('click', (event) => {
+          if (ideStatusEl.dataset.hasDetails !== 'true') return;
+          event.stopPropagation();
+          ideStatusDetailsEl.hidden = !ideStatusDetailsEl.hidden;
+        });
+        document.addEventListener('click', (event) => {
+          if (!ideStatusEl.contains(event.target)) {
+            ideStatusDetailsEl.hidden = true;
+          }
+        });
+      }
+      window.addEventListener('offline', () => setSatiscodeStatus('offline', undefined, 'Network connection lost'));
+      window.addEventListener('online', () => setSatiscodeStatus('operational'));
       if (window.appSettings?.node) {
         document.getElementById('node-sidebar-btn').hidden = false;
         document.getElementById('npm-sidebar-btn').hidden = false;
@@ -2126,6 +2170,9 @@
         window.appSettings = await window.api.setLanguage(option.dataset.language);
         applyInterfaceLanguage(window.appSettings.language);
         updateSourceLanguageLabel();
+        const currentIdeState = document.getElementById('ideStatus')?.dataset.state;
+        const currentIdeDetails = document.getElementById('ideStatusDetails')?.textContent || '';
+        if (currentIdeState) setSatiscodeStatus(currentIdeState, undefined, currentIdeDetails);
         renderProblems();
         languageOptions.hidden = true;
         languageButton.setAttribute('aria-expanded', 'false');
