@@ -577,7 +577,18 @@ app.whenReady().then(() => {
   autoUpdater.checkForUpdatesAndNotify();
 });
 
-ipcMain.handle('settings:get', () => settingsManager.getSettings());
+ipcMain.handle('settings:get', async () => {
+  const settings = await settingsManager.getSettings();
+  const { readNodeConfig } = require(path.join(__dirname, 'main', 'config-manager'));
+  const nodeConfig = readNodeConfig([
+    path.join(app.getPath('userData'), 'config.json'),
+    app.isPackaged ? path.join(process.resourcesPath, 'config.json') : path.join(__dirname, 'config.json')
+  ]);
+  return {
+    ...settings,
+    node: nodeConfig.node || settings.nodeIsDetected === true
+  };
+});
 ipcMain.handle('settings:setUserName', (_event, userName) => settingsManager.setUserName(userName));
 ipcMain.handle('settings:setTheme', (_event, theme) => settingsManager.setTheme(theme));
 ipcMain.handle('settings:setLanguage', (_event, language) => settingsManager.setLanguage(language));
@@ -712,6 +723,10 @@ ipcMain.handle('directory:list', async (_event, directoryPath) => {
 });
 
 ipcMain.handle('git:run', (_event, request) => runGitRequest(request));
+ipcMain.handle('node:inspectWorkspace', (_event, workspacePath) => {
+  const { inspectNodeWorkspace } = require(path.join(__dirname, 'main', 'config-manager'));
+  return inspectNodeWorkspace(workspacePath);
+});
 
 ipcMain.handle('clangd:start', (event, rootPath) => startClangd(event, rootPath));
 ipcMain.on('clangd:message', (_event, message) => sendToClangd(message));

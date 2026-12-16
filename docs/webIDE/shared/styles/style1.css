@@ -319,7 +319,10 @@ body {
 }
 
 #file-tree[hidden],
-#git-sidebar[hidden] {
+#git-sidebar[hidden],
+#node-sidebar[hidden],
+#npm-sidebar[hidden],
+.activity-button[hidden] {
   display: none;
 }
 
@@ -337,7 +340,9 @@ body {
   padding-left: 0;
 }
 
-#git-sidebar {
+#git-sidebar,
+#node-sidebar,
+#npm-sidebar {
   width: var(--sidebar-width, 260px);
   min-width: 170px;
   max-width: 800px;
@@ -347,6 +352,20 @@ body {
   overflow-y: auto;
   flex-shrink: 0;
 }
+
+.node-panel { display: flex; flex-direction: column; gap: 8px; min-width: 0; font-size: 12px; }
+.node-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.node-title { margin: 0; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; }
+.node-refresh-btn { padding: 4px 8px; border: 1px solid var(--vscode-border); border-radius: 4px; background: var(--vscode-toolbar-bg); color: var(--vscode-text-main); cursor: pointer; font-size: 11px; }
+.node-refresh-btn:disabled { opacity: 0.5; cursor: default; }
+.node-message { margin: 0; color: var(--vscode-text-muted); overflow-wrap: anywhere; }
+.node-message--error { color: #f48771; }
+.node-section-title { margin: 6px 0 2px; font-size: 10px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--vscode-text-muted); }
+.node-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; max-height: 240px; overflow-y: auto; }
+.node-empty { color: var(--vscode-text-muted); padding: 2px 0; }
+.node-entry { display: flex; justify-content: space-between; gap: 8px; padding: 3px 2px; border-bottom: 1px solid var(--vscode-border); min-width: 0; }
+.node-entry-name { font-family: var(--font-mono); color: var(--vscode-text-main); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.node-entry-meta { font-family: var(--font-mono); color: var(--vscode-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 55%; }
 
 #git-sidebar input,
 #git-sidebar button {
@@ -464,6 +483,7 @@ body {
   gap: 0;
   overflow-x: auto;
   white-space: nowrap;
+  gap: 0;
   background-color: var(--vscode-sidebar-bg);
   border-bottom: 1px solid var(--vscode-border);
   font-size: 11px;
