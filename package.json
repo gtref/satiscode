@@ -35,7 +35,7 @@
   "license": "MIT",
   "type": "commonjs",
   "dependencies": {
-    "dompurify": "^3.5.0",
+    "dompurify": "^3.5.1",
     "highlight.js": "^11.11.1",
     "marked": "^18.4.1",
     "monaco-editor": "0.58.0",
